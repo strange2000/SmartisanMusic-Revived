@@ -29,6 +29,7 @@ import com.smartisan.music.ui.genre.GenrePage
 import com.smartisan.music.ui.loved.LovedSongsPage
 import com.smartisan.music.ui.more.MorePage
 import com.smartisan.music.ui.navigation.MusicDestination
+import com.smartisan.music.ui.online.NeteaseOnlinePage
 import com.smartisan.music.ui.playlist.PlaylistPage
 import com.smartisan.music.ui.songs.SongsPage
 
@@ -209,6 +210,8 @@ internal fun MusicTabContent(
                     onRemoveFavoriteMediaIds = onRemoveFavoriteMediaIds,
                     modifier = activePageModifier,
                 )
+            MusicDestination.Online ->
+                NeteaseOnlinePage(modifier = activePageModifier)
             MusicDestination.Folder ->
                 FolderPage(
                     active = true,
