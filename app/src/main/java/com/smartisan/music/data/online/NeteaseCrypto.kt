@@ -1,9 +1,11 @@
 package com.smartisan.music.data.online
 
+import java.math.BigInteger
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.KeyFactory
 import java.security.MessageDigest
+import java.security.interfaces.RSAPublicKey
 import java.security.SecureRandom
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
@@ -33,7 +35,7 @@ internal object NeteaseCrypto {
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
     private const val RsaPublicKeyBase64 =
         "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDgtQn2JZ34ZC28NWYpAUd98iZ37BUrX/aKzmFbt7cl" +
-            "FSs6sXqHauqKWqdtLkF2KexO40H1YTX8z2lSgBBOAxLsvaklV8k4cBFK9snQXE9/DDaFt6Rr7iVZML" +
+            "FSs6sXqHauqKWqdtLkF2KexO40H1YTX8z2lSgBBOAxLsvaklV8k4cBFK9snQXE9/DDaFt6Rr7iVZMl" +
             "dczhC0JNgTz+SHXT6CBHuX3e9SdB1Ua44oncaTWz7OBGLbCiK45wIDAQAB"
 
     private val random = SecureRandom()
@@ -82,11 +84,15 @@ internal object NeteaseCrypto {
 
     private fun rsaEncryptHex(secretKey: String): String {
         val publicKey = KeyFactory.getInstance("RSA")
-            .generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(RsaPublicKeyBase64)))
+            .generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(RsaPublicKeyBase64))) as RSAPublicKey
         val reversed = secretKey.toByteArray(StandardCharsets.UTF_8).reversedArray()
-        val cipher = Cipher.getInstance("RSA/ECB/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, publicKey)
-        val encrypted = cipher.doFinal(reversed)
-        return encrypted.joinToString("") { "%02x".format(it) }
+        // 与原 APK 一致：不用 Cipher，直接裸 RSA（Android 上 RSA/ECB/NoPadding 的行为与裸运算不同）。
+        val cipherValue = BigInteger(1, reversed).modPow(publicKey.publicExponent, publicKey.modulus)
+        val size = (publicKey.modulus.bitLength() + 7) / 8
+        val raw = cipherValue.toByteArray()
+        val source = if (raw.size > size) raw.copyOfRange(raw.size - size, raw.size) else raw
+        val bytes = ByteArray(size)
+        source.copyInto(bytes, size - source.size)
+        return bytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
     }
 }

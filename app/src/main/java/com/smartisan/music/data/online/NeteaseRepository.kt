@@ -182,5 +182,10 @@ object NeteaseRepository {
         runCatchingIo { NeteaseApi.djPrograms(radioId, limit) }
 
     private suspend fun <T> runCatchingIo(block: suspend () -> T): Result<T> =
-        withContext(Dispatchers.IO) { runCatching { block() } }
+        withContext(Dispatchers.IO) {
+            runCatching { block() }
+                .onFailure { error ->
+                    android.util.Log.e("NeteaseRepo", "request failed: " + error.javaClass.name + " / " + error.message, error)
+                }
+        }
 }

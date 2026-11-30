@@ -36,6 +36,12 @@ internal object NeteaseApi {
         return parseSongArray(json.optJSONArray("songs"))
     }
 
+    private fun songDetailPaged(ids: List<Long>): List<NeteaseSong> = buildList {
+        for (chunk in ids.chunked(400)) {
+            addAll(songDetail(chunk))
+        }
+    }
+
     fun songUrl(songId: Long): String = "https://music.163.com/song/media/outer/url?id=$songId"
 
     fun lyric(songId: Long): String {
@@ -151,6 +157,26 @@ internal object NeteaseApi {
             .put("s", 8)
         val json = NeteaseHttp.postWeapi("/api/v6/playlist/detail", payload)
         val playlist = json.optJSONObject("playlist") ?: return null
+        val tracks = parseSongArray(playlist.optJSONArray("tracks")).toMutableList()
+        val expectedCount = playlist.optInt("trackCount")
+        if (expectedCount > tracks.size) {
+            val ids = playlist.optJSONArray("trackIds")
+            val allIds = buildList {
+                if (ids != null) {
+                    for (index in 0 until ids.length()) {
+                        val id = ids.optJSONObject(index)?.optLong("id") ?: 0L
+                        if (id > 0L) add(id)
+                    }
+                }
+            }
+            if (allIds.isNotEmpty()) {
+                val full = songDetailPaged(allIds)
+                if (full.size > tracks.size) return NeteasePlaylistDetail(
+                    playlist = parsePlaylist(playlist),
+                    songs = full,
+                )
+            }
+        }
         return NeteasePlaylistDetail(
             playlist = parsePlaylist(playlist),
             songs = parseSongArray(playlist.optJSONArray("tracks")),
@@ -332,7 +358,10 @@ internal object NeteaseApi {
     private fun parsePlaylist(json: JSONObject): NeteasePlaylist = NeteasePlaylist(
         id = json.optLong("id"),
         name = json.optString("name"),
-        coverUrl = artwork(json.optString("coverImgUrl"), CoverSize),
+        coverUrl = artwork(
+            json.optString("coverImgUrl").ifBlank { json.optString("picUrl") },
+            CoverSize,
+        ),
         trackCount = json.optInt("trackCount"),
         creatorName = json.optJSONObject("creator")?.optString("nickname").orEmpty(),
         description = json.optString("description"),

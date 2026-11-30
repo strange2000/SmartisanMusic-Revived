@@ -3,7 +3,7 @@ package com.smartisan.music.ui.navigation
 /**
  * 用户可定制的主导航布局。
  *
- * [orderedDestinations] 是七个可移动内容目的地的完整排列；[bottomCount] 是排列中固定到 底栏的前缀长度。`More`
+ * [orderedDestinations] 是全部可移动内容目的地的完整排列；[bottomCount] 是排列中固定到 底栏的前缀长度。`More`
  * 不进入排列，始终作为底栏最后一项。这个表示法既没有重复状态， 也能直接映射原版“下方底栏 / 上方更多”两个交换区域。
  */
 data class NavigationLayout(
@@ -124,6 +124,7 @@ internal val DefaultDestinationOrder =
         MusicDestination.Genre,
         MusicDestination.LovedSongs,
         MusicDestination.Folder,
+        MusicDestination.Online,
     )
 
 internal const val MinBottomDestinationCount = 2

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- NetEase song URLs redirect to plain-http CDN hosts (m8xx.music.126.net). -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">126.net</domain>
+        <domain includeSubdomains="true">127.net</domain>
+        <domain includeSubdomains="true">163.com</domain>
+    </domain-config>
+</network-security-config>

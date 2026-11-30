@@ -51,7 +51,9 @@ internal object NeteaseHttp {
         ?: ""
 
     fun postWeapi(path: String, payload: JSONObject): JSONObject {
-        val url = "https://" + WeapiHost + "/weapi" + path + "?csrf_token=" + NeteaseCrypto.urlEncode(csrfToken())
+        // 网易云 web 加密通道的路径不带 "/api" 前缀：/api/v2/banner/get 要发到 /weapi/v2/banner/get。
+        val weapiPath = if (path.startsWith("/api/")) path.removePrefix("/api") else path
+        val url = "https://" + WeapiHost + "/weapi" + weapiPath + "?csrf_token=" + NeteaseCrypto.urlEncode(csrfToken())
         val body = NeteaseCrypto.weapiBody(payload.toString(), csrfToken())
         return post(url, body, eapi = false)
     }
@@ -88,6 +90,9 @@ internal object NeteaseHttp {
             }
             captureCookies(connection)
             val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (text.isBlank()) {
+                throw IOException("NetEase empty response: HTTP $code url=$url")
+            }
             return JSONObject(text)
         } finally {
             connection.disconnect()
