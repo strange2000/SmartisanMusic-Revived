@@ -584,6 +584,7 @@ internal fun formatDuration(durationMs: Long): String {
 @Composable
 internal fun OnlinePillTabs(
     labels: List<String>,
+    icons: List<Int>,
     selected: Int,
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -592,13 +593,16 @@ internal fun OnlinePillTabs(
         modifier
             .fillMaxWidth()
             .background(colorResource(R.color.online_surface))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 2.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         labels.forEachIndexed { index, label ->
             val active = index == selected
-            Box(
+            val tint =
+                if (active) colorResource(R.color.playing_red)
+                else colorResource(R.color.online_pill_text)
+            Row(
                 Modifier
                     .weight(1f)
                     .background(
@@ -610,17 +614,25 @@ internal fun OnlinePillTabs(
                         indication = null,
                         onClick = smartisanClick { onSelected(index) },
                     )
-                    .padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(vertical = 7.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                icons.getOrNull(index)?.let { icon ->
+                    Image(
+                        rememberSmartisanDrawablePainter(icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint),
+                    )
+                    Spacer(Modifier.width(3.dp))
+                }
                 BasicText(
                     label,
                     style =
                         TextStyle(
-                            color =
-                                if (active) colorResource(R.color.playing_red)
-                                else colorResource(R.color.online_pill_text),
-                            fontSize = 13.5.sp,
+                            color = tint,
+                            fontSize = 12.5.sp,
                             fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
                             platformStyle = PlatformTextStyle(includeFontPadding = true),
                         ),

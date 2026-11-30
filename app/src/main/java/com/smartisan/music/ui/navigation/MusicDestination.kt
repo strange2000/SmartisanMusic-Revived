@@ -56,8 +56,8 @@ enum class MusicDestination(
     Online(
         route = "online",
         labelRes = R.string.netease_title,
-        bottomIconRes = R.drawable.tabbar_online_selector,
-        overflowIconRes = R.drawable.morepage_online_selector,
+        bottomIconRes = R.drawable.tabbar_cloud_music_selector,
+        overflowIconRes = R.drawable.morepage_cloud_music_selector,
     ),
     More(
         route = "more",

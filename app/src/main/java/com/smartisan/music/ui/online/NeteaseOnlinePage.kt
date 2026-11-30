@@ -187,6 +187,14 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
             ) {
                 OnlinePillTabs(
                     labels = OnlineTabLabels,
+                    icons =
+                        listOf(
+                            R.drawable.net_icon_my_music,
+                            R.drawable.net_icon_recommend,
+                            R.drawable.net_icon_radio,
+                            R.drawable.net_icon_collection,
+                            R.drawable.net_icon_artist,
+                        ),
                     selected = tab,
                     onSelected = {
                         tab = it
