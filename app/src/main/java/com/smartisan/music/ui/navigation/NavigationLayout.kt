@@ -118,18 +118,18 @@ data class NavigationLayout(
 internal val DefaultDestinationOrder =
     listOf(
         MusicDestination.Playlist,
+        MusicDestination.Online,
         MusicDestination.Artist,
         MusicDestination.Album,
         MusicDestination.Songs,
         MusicDestination.Genre,
         MusicDestination.LovedSongs,
         MusicDestination.Folder,
-        MusicDestination.Online,
     )
 
 internal const val MinBottomDestinationCount = 2
-internal const val MaxBottomDestinationCount = 4
-internal const val DefaultBottomDestinationCount = 4
+internal const val MaxBottomDestinationCount = 5
+internal const val DefaultBottomDestinationCount = 5
 
 internal fun normalizedNavigationLayout(
     routes: Iterable<String>,

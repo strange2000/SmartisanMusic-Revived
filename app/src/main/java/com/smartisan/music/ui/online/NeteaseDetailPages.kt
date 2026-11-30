@@ -40,56 +40,13 @@ import com.smartisan.music.data.online.NeteaseProgram
 import com.smartisan.music.data.online.NeteaseRadio
 import com.smartisan.music.data.online.NeteaseRepository
 import com.smartisan.music.data.online.NeteaseSong
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.dimensionResource
+import com.smartisan.music.ui.library.libraryTexture
+import com.smartisan.music.ui.components.rememberSmartisanDrawablePainter
 import com.smartisan.music.ui.components.smartisanClick
 import com.smartisan.music.ui.songs.SongPlaybackState
 
-@Composable
-private fun OnlinePlayAllBar(
-    label: String,
-    enabled: Boolean,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = OnlinePagePadding, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(
-            Modifier
-                .weight(1f)
-                .background(
-                    if (enabled) colorResource(R.color.highlight_red)
-                    else colorResource(R.color.surface_raised),
-                    RoundedCornerShape(18.dp),
-                )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = smartisanClick { if (enabled) onPlayAll() },
-                )
-                .padding(vertical = 9.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            OnlineText(text = label, size = 14, color = if (enabled) Color.White else colorResource(R.color.text_tertiary))
-        }
-        Box(
-            Modifier
-                .weight(1f)
-                .background(colorResource(R.color.surface_raised), RoundedCornerShape(18.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = smartisanClick { if (enabled) onShuffle() },
-                )
-                .padding(vertical = 9.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            OnlineText(text = "随机播放", size = 14, color = colorResource(R.color.text_primary))
-        }
-    }
-}
 
 @Composable
 internal fun OnlineSongListPage(
@@ -189,58 +146,36 @@ internal fun OnlinePlaylistDetailPage(
             val songs = current.songs
             LazyColumn(Modifier.fillMaxSize()) {
                 item(key = "header") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = OnlinePagePadding, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NeteaseCover(
-                            url = playlist.coverUrl,
-                            modifier = Modifier.size(96.dp),
-                            cornerRadius = 6.dp,
+                    Column(Modifier.fillMaxWidth()) {
+                        OnlineDetailHeader(
+                            coverUrl = playlist.coverUrl,
+                            title = playlist.name.ifBlank { fallbackTitle },
+                            subtitle =
+                                if (playlist.creatorName.isNotBlank()) "by " + playlist.creatorName
+                                else null,
+                            meta =
+                                playlist.trackCount.toString() + " 首" +
+                                    if (playlist.playCount > 0L)
+                                        " · " + formatPlayCount(playlist.playCount) + " 播放"
+                                    else "",
+                            songCount = songs.size,
+                            onPlayAll = { onPlay(songs, 0) },
+                            onShuffle = { onPlay(songs, (0 until songs.size).random()) },
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
+                        if (playlist.description.isNotBlank()) {
                             OnlineText(
-                                text = playlist.name.ifBlank { fallbackTitle },
-                                size = 16,
-                                weight = FontWeight.Medium,
-                                maxLines = 2,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            if (playlist.creatorName.isNotBlank()) {
-                                OnlineText(
-                                    text = "by " + playlist.creatorName,
-                                    size = 11,
-                                    color = colorResource(R.color.text_tertiary),
-                                )
-                                Spacer(Modifier.height(2.dp))
-                            }
-                            OnlineText(
-                                text =
-                                    playlist.trackCount.toString() + " 首" +
-                                        if (playlist.playCount > 0L) " · " + formatPlayCount(playlist.playCount) + " 播放" else "",
-                                size = 11,
+                                text = playlist.description,
+                                size = 12,
                                 color = colorResource(R.color.text_tertiary),
+                                maxLines = 3,
+                                modifier =
+                                    Modifier.padding(
+                                        horizontal = OnlinePagePadding,
+                                        vertical = 8.dp,
+                                    ),
                             )
                         }
                     }
-                    if (playlist.description.isNotBlank()) {
-                        OnlineText(
-                            text = playlist.description,
-                            size = 12,
-                            color = colorResource(R.color.text_tertiary),
-                            maxLines = 3,
-                            modifier = Modifier.padding(horizontal = OnlinePagePadding, vertical = 4.dp),
-                        )
-                    }
-                    OnlinePlayAllBar(
-                        label = "播放全部（" + songs.size + " 首）",
-                        enabled = songs.isNotEmpty(),
-                        onPlayAll = { onPlay(songs, 0) },
-                        onShuffle = { onPlay(songs, (0 until songs.size).random()) },
-                    )
                     OnlineSectionTitle("歌曲列表")
                 }
                 itemsIndexed(songs, key = { index, song -> "song-" + song.id + "-" + index }) { index, song ->
@@ -297,66 +232,37 @@ internal fun OnlineAlbumDetailPage(
             val songs = current.songs
             LazyColumn(Modifier.fillMaxSize()) {
                 item(key = "header") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = OnlinePagePadding, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NeteaseCover(url = album.coverUrl, modifier = Modifier.size(96.dp), cornerRadius = 6.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        OnlineDetailHeader(
+                            coverUrl = album.coverUrl,
+                            title = album.name.ifBlank { fallbackTitle },
+                            subtitle = album.artistName.ifBlank { "未知歌手" },
+                            meta = album.trackCount.toString() + " 首",
+                            songCount = songs.size,
+                            onPlayAll = { onPlay(songs, 0) },
+                            onShuffle = { onPlay(songs, (0 until songs.size).random()) },
+                            onSubtitleClick = {
+                                if (album.artistId > 0L) {
+                                    onOpen(
+                                        OnlineTarget.ArtistDetail(album.artistId, album.artistName)
+                                    )
+                                }
+                            },
+                        )
+                        if (current.description.isNotBlank()) {
                             OnlineText(
-                                text = album.name.ifBlank { fallbackTitle },
-                                size = 16,
-                                weight = FontWeight.Medium,
-                                maxLines = 2,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            OnlineText(
-                                text = album.artistName.ifBlank { "未知歌手" },
+                                text = current.description,
                                 size = 12,
-                                color = colorResource(R.color.panel_action_text),
-                                modifier =
-                                    Modifier.clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick =
-                                            smartisanClick {
-                                                if (album.artistId > 0L) {
-                                                    onOpen(
-                                                        OnlineTarget.ArtistDetail(
-                                                            album.artistId,
-                                                            album.artistName,
-                                                        )
-                                                    )
-                                                }
-                                            },
-                                    ),
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            OnlineText(
-                                text = album.trackCount.toString() + " 首",
-                                size = 11,
                                 color = colorResource(R.color.text_tertiary),
+                                maxLines = 4,
+                                modifier =
+                                    Modifier.padding(
+                                        horizontal = OnlinePagePadding,
+                                        vertical = 8.dp,
+                                    ),
                             )
                         }
                     }
-                    if (current.description.isNotBlank()) {
-                        OnlineText(
-                            text = current.description,
-                            size = 12,
-                            color = colorResource(R.color.text_tertiary),
-                            maxLines = 4,
-                            modifier = Modifier.padding(horizontal = OnlinePagePadding, vertical = 4.dp),
-                        )
-                    }
-                    OnlinePlayAllBar(
-                        label = "播放全部（" + songs.size + " 首）",
-                        enabled = songs.isNotEmpty(),
-                        onPlayAll = { onPlay(songs, 0) },
-                        onShuffle = { onPlay(songs, (0 until songs.size).random()) },
-                    )
                 }
                 itemsIndexed(songs, key = { index, song -> "song-" + song.id + "-" + index }) { index, song ->
                     OnlineTrackRow(
@@ -416,42 +322,76 @@ internal fun OnlineArtistDetailPage(
             val currentArtist = artist!!
             LazyColumn(Modifier.fillMaxSize()) {
                 item(key = "header") {
-                    Row(
+                    Column(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = OnlinePagePadding, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .libraryTexture(R.drawable.ablum_crosstexture_bg)
                     ) {
-                        NeteaseCover(
-                            url = currentArtist.coverUrl,
-                            modifier = Modifier.size(84.dp),
-                            cornerRadius = 42.dp,
-                        )
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(dimensionResource(R.dimen.album_header_height)),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(
+                                Modifier
+                                    .padding(
+                                        start = dimensionResource(R.dimen.gridview_margin),
+                                        top = dimensionResource(R.dimen.gridview_margin),
+                                    )
+                                    .size(dimensionResource(R.dimen.gridview_item_ccontainer_height))
+                            ) {
+                                NeteaseCover(
+                                    url = currentArtist.coverUrl,
+                                    modifier = Modifier.fillMaxSize(),
+                                    cornerRadius = 0.dp,
+                                )
+                                Image(
+                                    rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
+                                    null,
+                                    Modifier.fillMaxSize(),
+                                )
+                            }
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .padding(
+                                        start = dimensionResource(R.dimen.alum_tile_paddingleft),
+                                        top = dimensionResource(R.dimen.album_detail_text_margin_top),
+                                        end = 12.dp,
+                                    )
+                            ) {
+                                OnlineText(
+                                    text = currentArtist.name.ifBlank { fallbackTitle },
+                                    size = 18,
+                                    weight = FontWeight.Bold,
+                                    maxLines = 2,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                OnlineText(
+                                    text =
+                                        currentArtist.albumSize.toString() + " 张专辑" +
+                                            if (currentArtist.fansCount > 0L)
+                                                " · " + formatPlayCount(currentArtist.fansCount) + " 粉丝"
+                                            else "",
+                                    size = 12,
+                                    color = colorResource(R.color.text_tertiary),
+                                )
+                            }
+                        }
+                        if (currentArtist.briefDescription.isNotBlank()) {
                             OnlineText(
-                                text = currentArtist.name.ifBlank { fallbackTitle },
-                                size = 18,
-                                weight = FontWeight.Medium,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            OnlineText(
-                                text =
-                                    currentArtist.albumSize.toString() + " 张专辑" +
-                                        if (currentArtist.fansCount > 0L) " · " + formatPlayCount(currentArtist.fansCount) + " 粉丝" else "",
-                                size = 11,
+                                text = currentArtist.briefDescription,
+                                size = 12,
                                 color = colorResource(R.color.text_tertiary),
+                                maxLines = 4,
+                                modifier =
+                                    Modifier.padding(
+                                        horizontal = OnlinePagePadding,
+                                        vertical = 8.dp,
+                                    ),
                             )
                         }
-                    }
-                    if (currentArtist.briefDescription.isNotBlank()) {
-                        OnlineText(
-                            text = currentArtist.briefDescription,
-                            size = 12,
-                            color = colorResource(R.color.text_tertiary),
-                            maxLines = 4,
-                            modifier = Modifier.padding(horizontal = OnlinePagePadding, vertical = 4.dp),
-                        )
                     }
                     OnlineSectionTitle("专辑")
                 }

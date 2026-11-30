@@ -37,6 +37,8 @@ data class NeteaseArtist(
     val albumSize: Int = 0,
     val fansCount: Long = 0L,
     val briefDescription: String = "",
+    val aliases: List<String> = emptyList(),
+    val musicSize: Int = 0,
 )
 
 data class NeteaseAlbum(

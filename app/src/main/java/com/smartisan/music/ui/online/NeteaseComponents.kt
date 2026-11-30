@@ -1,52 +1,78 @@
 package com.smartisan.music.ui.online
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.MediaItem
 import com.smartisan.music.R
 import com.smartisan.music.data.online.NeteaseSong
+import com.smartisan.music.data.online.toOnlineMediaItem
+import com.smartisan.music.ui.components.rememberSmartisanDrawablePainter
 import com.smartisan.music.ui.components.smartisanClick
+import com.smartisan.music.ui.components.smartisanPainterBackground
+import com.smartisan.music.ui.components.smartisanStateColor
+import com.smartisan.music.ui.library.libraryTexture
+import com.smartisan.music.ui.components.smartisanTextSize
+import com.smartisan.music.ui.library.LibraryDivider
+import com.smartisan.music.ui.library.LibraryPlayActions
+import com.smartisan.music.ui.library.LibrarySummaryRow
+import com.smartisan.music.ui.songs.SmartisanSongRow
+import com.smartisan.music.ui.songs.rememberSongPlaybackState
 
 internal val OnlinePagePadding = 16.dp
+
+/** 列表左侧文字缩进，与原版列表一致。 */
+internal val OnlineTextInset: Dp = 18.dp
 
 @Composable
 internal fun OnlineText(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = colorResource(R.color.text_primary),
-    size: Int = 14,
+    size: Int = 15,
     weight: FontWeight = FontWeight.Normal,
     maxLines: Int = 1,
-    align: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start,
+    align: TextAlign = TextAlign.Start,
 ) {
     BasicText(
         text = text,
@@ -57,12 +83,14 @@ internal fun OnlineText(
                 fontSize = size.sp,
                 fontWeight = weight,
                 textAlign = align,
+                platformStyle = PlatformTextStyle(includeFontPadding = true),
             ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
+/** 原版在线分组条：灰底 + 左侧红竖条 + 粗体标题，右侧可带「全部 ›」。 */
 @Composable
 internal fun OnlineSectionTitle(
     title: String,
@@ -73,32 +101,66 @@ internal fun OnlineSectionTitle(
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = OnlinePagePadding, vertical = 10.dp),
+            .height(26.dp)
+            .background(colorResource(R.color.online_section_bar))
+            .padding(start = 12.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OnlineText(
-            text = title,
-            size = 16,
-            weight = FontWeight.Medium,
-            color = colorResource(R.color.text_emphasis),
-            modifier = Modifier.weight(1f),
+        Box(
+            Modifier
+                .size(width = 3.dp, height = 13.dp)
+                .background(colorResource(R.color.playing_red), RoundedCornerShape(1.5.dp))
+        )
+        Spacer(Modifier.width(7.dp))
+        BasicText(
+            title,
+            Modifier.weight(1f),
+            style =
+                TextStyle(
+                    color = colorResource(R.color.online_section_text),
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    platformStyle = PlatformTextStyle(includeFontPadding = true),
+                ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         if (action != null && onActionClick != null) {
-            OnlineText(
-                text = action,
-                size = 13,
-                color = colorResource(R.color.text_tertiary),
-                modifier =
-                    Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = smartisanClick(onActionClick),
-                    ),
-            )
+            Row(
+                Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = smartisanClick(onActionClick),
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    action,
+                    style =
+                        TextStyle(
+                            color = colorResource(R.color.online_section_action),
+                            fontSize = 12.5.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = true),
+                        ),
+                    maxLines = 1,
+                )
+                BasicText(
+                    "›",
+                    Modifier.padding(start = 3.dp),
+                    style =
+                        TextStyle(
+                            color = colorResource(R.color.online_section_action),
+                            fontSize = 13.5.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = true),
+                        ),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
 
+/** 网格卡片：方形封面 + 两行标题 + 副标题，无卡片、无圆角（原版专辑网格的形态）。 */
 @Composable
 internal fun OnlineCell(
     coverUrl: String?,
@@ -117,31 +179,145 @@ internal fun OnlineCell(
                 onClick = smartisanClick(onClick),
             )
     ) {
-        NeteaseCover(
-            url = coverUrl,
-            modifier = Modifier.size(coverSize),
-            cornerRadius = 6.dp,
-        )
+        Box(Modifier.size(coverSize)) {
+            NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize(), cornerRadius = 0.dp)
+            Image(
+                rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
+                null,
+                Modifier.fillMaxSize(),
+            )
+        }
         Spacer(Modifier.height(6.dp))
-        OnlineText(text = title, size = 13, maxLines = 2)
+        BasicText(
+            title,
+            style =
+                TextStyle(
+                    color = colorResource(R.color.setting_item_text_color),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = true),
+                ),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (!subtitle.isNullOrBlank()) {
             Spacer(Modifier.height(2.dp))
-            OnlineText(text = subtitle, size = 11, color = colorResource(R.color.text_tertiary))
+            BasicText(
+                subtitle,
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.list_text_color_small),
+                        fontSize = 11.5.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
+/** 列表形态：60dp 行 + 48dp 封面 + 0.67dp 分割线。 */
 @Composable
 internal fun OnlineCellRow(
+    coverUrl: String?,
+    title: String,
+    subtitle: String?,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    onClick: () -> Unit,
 ) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = OnlinePagePadding),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    LibrarySummaryRow(
+        title = title,
+        subtitle = subtitle.orEmpty(),
+        onClick = onClick,
+        modifier = modifier,
+        leadingContent = {
+            Box(
+                Modifier
+                    .padding(start = OnlineTextInset)
+                    .size(dimensionResource(R.dimen.listview_item_image_width))
+            ) {
+                NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                Image(
+                    rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
+                    null,
+                    Modifier.fillMaxSize(),
+                )
+            }
+        },
+        textInset = dimensionResource(R.dimen.common_padding_left),
+    )
+    LibraryDivider()
+}
+
+/** 分段按钮条，复刻「歌曲」页顶部的原版三段控件。 */
+@Composable
+internal fun OnlineSegmentedBar(
+    labels: List<String>,
+    selected: Int,
+    onSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val selectedNow by rememberUpdatedState(selected)
+    val onSelectedNow by rememberUpdatedState(onSelected)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(dimensionResource(R.dimen.secondary_bar_height))
+            .background(colorResource(R.color.surface_card))
+            .padding(horizontal = dimensionResource(R.dimen.button_group_left_right_padding)),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        item { content() }
+        labels.forEachIndexed { index, label ->
+            val activated = selectedNow == index
+            val resource =
+                when {
+                    labels.size == 1 -> R.drawable.selector_small_btn_filter_middle
+                    index == 0 -> R.drawable.selector_small_btn_filter_left
+                    index == labels.lastIndex -> R.drawable.selector_small_btn_filter_right
+                    else -> R.drawable.selector_small_btn_filter_middle
+                }
+            Box(
+                Modifier.weight(1f)
+                    .fillMaxHeight()
+                    .smartisanPainterBackground(
+                        rememberSmartisanDrawablePainter(resource, activated = activated)
+                    )
+                    .semantics { this.selected = activated }
+                    .clickable(
+                        remember { MutableInteractionSource() },
+                        null,
+                        role = Role.Tab,
+                        onClick = smartisanClick { if (selectedNow != index) onSelectedNow(index) },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    label,
+                    style =
+                        TextStyle(
+                            fontSize = 13.5.sp,
+                            color =
+                                smartisanStateColor(
+                                    R.color.filter_button_text_color,
+                                    activated = activated,
+                                ),
+                            shadow =
+                                Shadow(
+                                    smartisanStateColor(
+                                        R.color.filter_button_text_shadow_colors,
+                                        activated = activated,
+                                    ),
+                                    Offset(0f, -2f),
+                                    .1f,
+                                ),
+                            textAlign = TextAlign.Center,
+                            platformStyle = PlatformTextStyle(includeFontPadding = true),
+                        ),
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -155,35 +331,42 @@ internal fun OnlineStatusMessage(
     Column(
         modifier
             .fillMaxWidth()
-            .padding(vertical = 28.dp),
+            .padding(horizontal = OnlineTextInset, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        OnlineText(
-            text = text,
-            size = 13,
-            color = colorResource(R.color.text_tertiary),
-            maxLines = 4,
-            align = androidx.compose.ui.text.style.TextAlign.Center,
+        BasicText(
+            text,
+            style =
+                TextStyle(
+                    color = colorResource(R.color.text_disabled_gray),
+                    fontSize = 15.sp,
+                    textAlign = TextAlign.Center,
+                    platformStyle = PlatformTextStyle(includeFontPadding = true),
+                ),
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(12.dp))
-            Box(
+            Spacer(Modifier.height(18.dp))
+            BasicText(
+                actionLabel,
                 Modifier
-                    .clip(CircleShape)
-                    .background(colorResource(R.color.surface_raised))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = smartisanClick(onAction),
                     )
-                    .padding(horizontal = 18.dp, vertical = 7.dp)
-            ) {
-                OnlineText(text = actionLabel, size = 13, color = colorResource(R.color.panel_action_text))
-            }
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.panel_action_text),
+                        fontSize = 15.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+            )
         }
     }
 }
 
+/** 在线歌曲行：直接复用本地歌曲行，保证行高、配色、播放态和「···」都一致。 */
 @Composable
 internal fun OnlineTrackRow(
     index: Int,
@@ -194,90 +377,388 @@ internal fun OnlineTrackRow(
     onClick: () -> Unit,
     onMoreClick: () -> Unit,
 ) {
+    val item: MediaItem = remember(song) { song.toOnlineMediaItem() }
+    SmartisanSongRow(
+        item = item,
+        onClick = onClick,
+        onMoreClick = { onMoreClick() },
+        playback = rememberSongPlaybackState(),
+    )
+}
+
+@Composable
+internal fun OnlinePlayAllBar(
+    label: String,
+    enabled: Boolean,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    LibraryPlayActions(enabled = enabled, onPlay = onPlayAll, onShuffle = onShuffle)
+}
+
+/** 详情页头部：139dp 纹理区 + 116dp 封面 + 18sp 标题 + 原版红色播放条。 */
+@Composable
+internal fun OnlineDetailHeader(
+    coverUrl: String?,
+    title: String,
+    subtitle: String?,
+    meta: String?,
+    songCount: Int,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onSubtitleClick: (() -> Unit)? = null,
+) {
+    Column(Modifier.fillMaxWidth().libraryTexture(R.drawable.ablum_crosstexture_bg)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(dimensionResource(R.dimen.album_header_height)),
+            verticalAlignment = Alignment.Top,
+        ) {
+            val coverSize = dimensionResource(R.dimen.gridview_item_ccontainer_height)
+            Box(
+                Modifier
+                    .padding(
+                        start = dimensionResource(R.dimen.gridview_margin),
+                        top = dimensionResource(R.dimen.gridview_margin),
+                    )
+                    .size(coverSize)
+            ) {
+                NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                Image(
+                    rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
+                    null,
+                    Modifier.fillMaxSize(),
+                )
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(
+                        start = dimensionResource(R.dimen.alum_tile_paddingleft),
+                        top = dimensionResource(R.dimen.album_detail_text_margin_top),
+                        end = 12.dp,
+                    )
+            ) {
+                BasicText(
+                    title,
+                    style =
+                        TextStyle(
+                            color = colorResource(R.color.text_emphasis),
+                            fontSize = smartisanTextSize(R.dimen.album_detail_album_name_size),
+                            platformStyle = PlatformTextStyle(includeFontPadding = true),
+                        ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    BasicText(
+                        subtitle,
+                        Modifier.let { base ->
+                            if (onSubtitleClick != null)
+                                base.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = smartisanClick(onSubtitleClick),
+                                )
+                            else base
+                        },
+                        style =
+                            TextStyle(
+                                color = colorResource(R.color.panel_action_text),
+                                fontSize = 14.sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = true),
+                            ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!meta.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    BasicText(
+                        meta,
+                        style =
+                            TextStyle(
+                                color = colorResource(R.color.text_tertiary),
+                                fontSize = smartisanTextSize(R.dimen.audio_normal_text_size),
+                                platformStyle = PlatformTextStyle(includeFontPadding = true),
+                            ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(45.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DetailAction(
+                stringResource(R.string.cd_play_all),
+                R.drawable.btn_icon_play_selector,
+                songCount > 0,
+                onPlayAll,
+                Modifier.weight(1f),
+            )
+            Image(
+                rememberSmartisanDrawablePainter(R.drawable.line_between),
+                null,
+                Modifier.fillMaxHeight(),
+            )
+            DetailAction(
+                stringResource(R.string.cd_shuffle),
+                R.drawable.btn_icon_shuffle_selector,
+                songCount > 0,
+                onShuffle,
+                Modifier.weight(1f),
+            )
+        }
+        LibraryDivider()
+    }
+}
+
+@Composable
+private fun DetailAction(
+    title: String,
+    icon: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
-        Modifier
+        modifier
+            .fillMaxHeight()
+            .clickable(
+                interaction,
+                null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = smartisanClick(onClick),
+            ),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            rememberSmartisanDrawablePainter(icon, enabled = enabled),
+            null,
+            Modifier.padding(end = 8.dp),
+        )
+        BasicText(
+            title,
+            style =
+                TextStyle(
+                    color = colorResource(R.color.setting_item_text_color),
+                    fontSize = 15.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = true),
+                ),
+        )
+    }
+}
+
+@Composable
+internal fun OnlineDivider() {
+    LibraryDivider()
+}
+
+internal fun formatPlayCount(count: Long): String {
+    return when {
+        count >= 100_000_000L -> String.format("%.1f", count / 100_000_000.0) + "亿"
+        count >= 10_000L -> String.format("%.1f", count / 10_000.0) + "万"
+        else -> count.toString()
+    }
+}
+
+internal fun formatDuration(durationMs: Long): String {
+    if (durationMs <= 0L) return ""
+    val totalSeconds = durationMs / 1000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return minutes.toString() + ":" + seconds.toString().padStart(2, '0')
+}
+
+/** 原版在线页顶部的胶囊分页：选中为淡粉底红字，未选中为深灰字。 */
+@Composable
+internal fun OnlinePillTabs(
+    labels: List<String>,
+    selected: Int,
+    onSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
             .fillMaxWidth()
+            .background(colorResource(R.color.online_surface))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        labels.forEachIndexed { index, label ->
+            val active = index == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .background(
+                        if (active) colorResource(R.color.online_pill_selected) else Color.Transparent,
+                        RoundedCornerShape(14.dp),
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = smartisanClick { onSelected(index) },
+                    )
+                    .padding(vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    label,
+                    style =
+                        TextStyle(
+                            color =
+                                if (active) colorResource(R.color.playing_red)
+                                else colorResource(R.color.online_pill_text),
+                            fontSize = 13.5.sp,
+                            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                            platformStyle = PlatformTextStyle(includeFontPadding = true),
+                        ),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** 原版「今日推荐」粉色卡片：左侧星期/标题/数量，右侧三张叠放封面。 */
+@Composable
+internal fun OnlineFeatureCard(
+    label: String,
+    title: String,
+    subtitle: String,
+    covers: List<String?>,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .background(colorResource(R.color.online_feature_card), RoundedCornerShape(8.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = smartisanClick(onClick),
             )
-            .padding(horizontal = OnlinePagePadding, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showCover) {
-            NeteaseCover(url = song.coverUrl, modifier = Modifier.size(44.dp), cornerRadius = 4.dp)
-            Spacer(Modifier.width(10.dp))
-        } else {
-            Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) {
-                OnlineText(
-                    text = (index + 1).toString(),
-                    size = 12,
-                    color =
-                        if (playing) colorResource(R.color.playing_red)
-                        else colorResource(R.color.text_disabled_gray),
-                )
-            }
-        }
         Column(Modifier.weight(1f)) {
-            OnlineText(
-                text = song.name,
-                size = 15,
-                color =
-                    if (playing) colorResource(R.color.highlight_red)
-                    else colorResource(R.color.text_primary),
+            BasicText(
+                label,
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.playing_red),
+                        fontSize = 13.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                maxLines = 1,
             )
-            Spacer(Modifier.height(2.dp))
-            OnlineText(
-                text = song.artistText.ifBlank { "未知歌手" } + if (song.albumName.isBlank()) "" else " · " + song.albumName,
-                size = 11,
-                color = colorResource(R.color.text_tertiary),
+            Spacer(Modifier.height(7.dp))
+            BasicText(
+                title,
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.online_feature_text),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(7.dp))
+            BasicText(
+                subtitle,
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.online_feature_sub),
+                        fontSize = 12.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                maxLines = 1,
             )
         }
-        OnlineText(
-            text = if (liked) "♥" else "",
-            size = 13,
-            color = colorResource(R.color.playing_red),
-            modifier = Modifier.padding(end = 10.dp),
-        )
-        Box(
-            Modifier
-                .size(width = 34.dp, height = 34.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = smartisanClick(onMoreClick),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            OnlineText(text = "···", size = 15, color = colorResource(R.color.text_tertiary))
+        Row(horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
+            covers.take(3).forEachIndexed { index, url ->
+                Box(
+                    Modifier
+                        .size(62.dp)
+                        .border(1.5.dp, Color.White, RoundedCornerShape(2.dp))
+                ) {
+                    NeteaseCover(
+                        url = url,
+                        modifier = Modifier.fillMaxSize(),
+                        cornerRadius = 0.dp,
+                    )
+                }
+            }
         }
     }
 }
 
+/** 横向推荐卡片：圆角小封面 + 两行标题 + 副标题。 */
 @Composable
-internal fun OnlineDivider(modifier: Modifier = Modifier) {
-    Box(
+internal fun OnlineCoverCard(
+    coverUrl: String?,
+    title: String,
+    subtitle: String?,
+    modifier: Modifier = Modifier,
+    width: Dp = 104.dp,
+    onClick: () -> Unit,
+) {
+    Column(
         modifier
-            .fillMaxWidth()
-            .padding(start = OnlinePagePadding)
-            .height(1.dp)
-            .background(colorResource(R.color.divider_soft))
-    )
-}
-
-internal fun formatDuration(durationMs: Long): String {
-    if (durationMs <= 0L) return "--:--"
-    val totalSeconds = durationMs / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return minutes.toString().padStart(2, '0') + ":" + seconds.toString().padStart(2, '0')
-}
-
-internal fun formatPlayCount(count: Long): String {
-    return when {
-        count >= 100_000_000L -> String.format("%.1f亿", count / 100_000_000.0)
-        count >= 10_000L -> String.format("%.1f万", count / 10_000.0)
-        else -> count.toString()
+            .width(width)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = smartisanClick(onClick),
+            )
+    ) {
+        NeteaseCover(
+            url = coverUrl,
+            modifier = Modifier.size(width),
+            cornerRadius = 4.dp,
+        )
+        Spacer(Modifier.height(7.dp))
+        BasicText(
+            title,
+            style =
+                TextStyle(
+                    color = colorResource(R.color.online_feature_text),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    platformStyle = PlatformTextStyle(includeFontPadding = true),
+                ),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(3.dp))
+            BasicText(
+                subtitle,
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.online_feature_sub),
+                        fontSize = 11.5.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

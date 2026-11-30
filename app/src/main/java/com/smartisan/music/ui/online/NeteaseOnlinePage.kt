@@ -4,8 +4,8 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -46,37 +48,38 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaBrowser
 import com.smartisan.music.R
 import com.smartisan.music.data.online.NeteaseAlbum
+import com.smartisan.music.data.online.NeteaseArtist
+import com.smartisan.music.data.online.NeteaseBanner
 import com.smartisan.music.data.online.NeteasePlaylist
+import com.smartisan.music.data.online.NeteaseProgram
 import com.smartisan.music.data.online.NeteaseRadio
 import com.smartisan.music.data.online.NeteaseRepository
-import com.smartisan.music.data.online.NeteaseSearchResult
 import com.smartisan.music.data.online.NeteaseSearchType
 import com.smartisan.music.data.online.NeteaseSong
 import com.smartisan.music.data.online.OnlineNeteaseMediaIdPrefix
 import com.smartisan.music.data.online.toOnlineMediaItems
 import com.smartisan.music.playback.LocalPlaybackBrowser
 import com.smartisan.music.playback.replaceQueueAndPlay
+import com.smartisan.music.ui.components.rememberSmartisanDrawablePainter
 import com.smartisan.music.ui.components.smartisanClick
+import com.smartisan.music.ui.components.smartisanPainterBackground
+import com.smartisan.music.ui.library.LibraryDivider
+import com.smartisan.music.ui.library.LibrarySummaryRow
 import com.smartisan.music.ui.library.libraryTexture
 import com.smartisan.music.ui.songs.SongPlaybackState
 import com.smartisan.music.ui.songs.rememberSongPlaybackState
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** 在线模块内部的页面目标（不进入全局导航，独立栈管理）。 */
 internal sealed interface OnlineTarget {
-    data object Home : OnlineTarget
-
-    data object Search : OnlineTarget
-
-    data object Mine : OnlineTarget
-
     data object LikedSongs : OnlineTarget
 
     data object DailyRecommend : OnlineTarget
@@ -98,6 +101,25 @@ internal fun playOnlineSongs(browser: MediaBrowser?, songs: List<NeteaseSong>, s
 
 internal fun onlineMediaId(songId: Long): String = OnlineNeteaseMediaIdPrefix + songId
 
+internal fun onlineTargetTitle(target: OnlineTarget): String {
+    return when (target) {
+        OnlineTarget.LikedSongs -> "我喜欢的音乐"
+        OnlineTarget.DailyRecommend -> "每日推荐"
+        is OnlineTarget.PlaylistDetail -> target.title
+        is OnlineTarget.AlbumDetail -> target.title
+        is OnlineTarget.ArtistDetail -> target.title
+        is OnlineTarget.RadioDetail -> target.title
+    }
+}
+
+private val OnlineTabLabels = listOf("我的", "推荐", "电台", "歌单", "艺术家")
+
+private const val TabMine = 0
+private const val TabRecommend = 1
+private const val TabRadio = 2
+private const val TabPlaylist = 3
+private const val TabArtist = 4
+
 @Composable
 internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -108,7 +130,9 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
     val playbackState = rememberSongPlaybackState()
     val browser = LocalPlaybackBrowser.current
     val scope = rememberCoroutineScope()
-    val stack = remember { mutableStateListOf<OnlineTarget>(OnlineTarget.Home) }
+    val stack = remember { mutableStateListOf<OnlineTarget>() }
+    var tab by remember { mutableStateOf(TabRecommend) }
+    var searchOpen by remember { mutableStateOf(false) }
     var actionSong by remember { mutableStateOf<NeteaseSong?>(null) }
 
     val loginLauncher =
@@ -132,110 +156,89 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
         playOnlineSongs(browser, songs, startIndex)
     }
 
-    BackHandler(enabled = stack.size > 1) {
-        stack.removeAt(stack.lastIndex)
+    val login: () -> Unit = {
+        loginLauncher.launch(NeteaseWebLoginActivity.createIntent(context))
+    }
+
+    BackHandler(enabled = stack.isNotEmpty() || searchOpen) {
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) else searchOpen = false
     }
 
     Column(modifier.fillMaxSize().libraryTexture()) {
-        if (stack.size == 1) {
-            OnlineTabsRow(
-                selected = stack.last(),
-                onSelect = {
-                    if (stack.last() != it) {
-                        stack.clear()
-                        stack.add(it)
-                    }
-                },
-            )
-        } else {
+        if (stack.isNotEmpty()) {
             OnlineSubHeader(
-                title = stack.last().let(::onlineTargetTitle),
+                title = onlineTargetTitle(stack.last()),
                 onBack = { stack.removeAt(stack.lastIndex) },
             )
-        }
-        when (val target = stack.last()) {
-            OnlineTarget.Home ->
-                OnlineHomeContent(
-                    loggedIn = session.loggedIn,
-                    nickname = session.profile?.nickname,
-                    onLogin = { loginLauncher.launch(NeteaseWebLoginActivity.createIntent(context)) },
-                    onOpen = ::open,
+            OnlineTargetBody(
+                target = stack.last(),
+                likedIds = likedIds,
+                playbackState = playbackState,
+                onPlay = ::play,
+                onTrackMore = { actionSong = it },
+                onOpen = ::open,
+            )
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(colorResource(R.color.online_surface)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OnlinePillTabs(
+                    labels = OnlineTabLabels,
+                    selected = tab,
+                    onSelected = {
+                        tab = it
+                        searchOpen = false
+                    },
+                    modifier = Modifier.weight(1f),
                 )
-            OnlineTarget.Search ->
+                Image(
+                    rememberSmartisanDrawablePainter(R.drawable.search_bar_left_icon),
+                    null,
+                    Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = smartisanClick { searchOpen = !searchOpen },
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
+            LibraryDivider()
+
+            if (searchOpen) {
                 OnlineSearchContent(
                     likedIds = likedIds,
                     playbackState = playbackState,
-                    onTrackMore = { actionSong = it },
-                    onOpen = ::open,
-                )
-            OnlineTarget.Mine ->
-                OnlineMineContent(
-                    loggedIn = session.loggedIn,
-                    nickname = session.profile?.nickname,
-                    avatarUrl = session.profile?.avatarUrl,
-                    signature = session.profile?.signature.orEmpty(),
-                    onLogin = { loginLauncher.launch(NeteaseWebLoginActivity.createIntent(context)) },
-                    onLogout = {
-                        scope.launch {
-                            NeteaseRepository.signOut()
-                            showOnlineToast(context, "已退出网易云账号")
-                        }
-                    },
-                    onOpen = ::open,
-                )
-            OnlineTarget.LikedSongs ->
-                OnlineSongListPage(
-                    title = "我喜欢的音乐",
-                    likedIds = likedIds,
-                    playbackState = playbackState,
-                    onPlay = ::play,
-                    onTrackMore = { actionSong = it },
-                ) { NeteaseRepository.refreshLikes().thenLoadLikedSongs() }
-            OnlineTarget.DailyRecommend ->
-                OnlineSongListPage(
-                    title = "每日推荐",
-                    likedIds = likedIds,
-                    playbackState = playbackState,
-                    onPlay = ::play,
-                    onTrackMore = { actionSong = it },
-                ) { NeteaseRepository.recommendSongs(50) }
-            is OnlineTarget.PlaylistDetail ->
-                OnlinePlaylistDetailPage(
-                    playlistId = target.playlistId,
-                    fallbackTitle = target.title,
-                    likedIds = likedIds,
-                    playbackState = playbackState,
                     onPlay = ::play,
                     onTrackMore = { actionSong = it },
                     onOpen = ::open,
                 )
-            is OnlineTarget.AlbumDetail ->
-                OnlineAlbumDetailPage(
-                    albumId = target.albumId,
-                    fallbackTitle = target.title,
-                    likedIds = likedIds,
-                    playbackState = playbackState,
-                    onPlay = ::play,
-                    onTrackMore = { actionSong = it },
-                    onOpen = ::open,
-                )
-            is OnlineTarget.ArtistDetail ->
-                OnlineArtistDetailPage(
-                    artistId = target.artistId,
-                    fallbackTitle = target.title,
-                    likedIds = likedIds,
-                    playbackState = playbackState,
-                    onPlay = ::play,
-                    onTrackMore = { actionSong = it },
-                    onOpen = ::open,
-                )
-            is OnlineTarget.RadioDetail ->
-                OnlineRadioDetailPage(
-                    radioId = target.radioId,
-                    fallbackTitle = target.title,
-                    playbackState = playbackState,
-                    onPlay = ::play,
-                )
+            } else {
+                when (tab) {
+                    TabMine ->
+                        OnlineMineContent(
+                            loggedIn = session.loggedIn,
+                            nickname = session.profile?.nickname,
+                            avatarUrl = session.profile?.avatarUrl,
+                            signature = session.profile?.signature.orEmpty(),
+                            onLogin = login,
+                            onLogout = {
+                                scope.launch {
+                                    NeteaseRepository.signOut()
+                                    showOnlineToast(context, "已退出网易云账号")
+                                }
+                            },
+                            onOpen = ::open,
+                        )
+                    TabRecommend -> OnlineRecommendContent(loggedIn = session.loggedIn, onOpen = ::open)
+                    TabRadio -> OnlineRadioContent(onOpen = ::open)
+                    TabPlaylist -> OnlinePlaylistTabContent(onOpen = ::open)
+                    else -> OnlineArtistTabContent(onOpen = ::open)
+                }
+            }
         }
     }
 
@@ -249,6 +252,72 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+private fun OnlineTargetBody(
+    target: OnlineTarget,
+    likedIds: Set<Long>,
+    playbackState: SongPlaybackState,
+    onPlay: (List<NeteaseSong>, Int) -> Unit,
+    onTrackMore: (NeteaseSong) -> Unit,
+    onOpen: (OnlineTarget) -> Unit,
+) {
+    when (target) {
+        OnlineTarget.LikedSongs ->
+            OnlineSongListPage(
+                title = "我喜欢的音乐",
+                likedIds = likedIds,
+                playbackState = playbackState,
+                onPlay = onPlay,
+                onTrackMore = onTrackMore,
+            ) { NeteaseRepository.refreshLikes().thenLoadLikedSongs() }
+        OnlineTarget.DailyRecommend ->
+            OnlineSongListPage(
+                title = "每日推荐",
+                likedIds = likedIds,
+                playbackState = playbackState,
+                onPlay = onPlay,
+                onTrackMore = onTrackMore,
+            ) { NeteaseRepository.recommendSongs(50) }
+        is OnlineTarget.PlaylistDetail ->
+            OnlinePlaylistDetailPage(
+                playlistId = target.playlistId,
+                fallbackTitle = target.title,
+                likedIds = likedIds,
+                playbackState = playbackState,
+                onPlay = onPlay,
+                onTrackMore = onTrackMore,
+                onOpen = onOpen,
+            )
+        is OnlineTarget.AlbumDetail ->
+            OnlineAlbumDetailPage(
+                albumId = target.albumId,
+                fallbackTitle = target.title,
+                likedIds = likedIds,
+                playbackState = playbackState,
+                onPlay = onPlay,
+                onTrackMore = onTrackMore,
+                onOpen = onOpen,
+            )
+        is OnlineTarget.ArtistDetail ->
+            OnlineArtistDetailPage(
+                artistId = target.artistId,
+                fallbackTitle = target.title,
+                likedIds = likedIds,
+                playbackState = playbackState,
+                onPlay = onPlay,
+                onTrackMore = onTrackMore,
+                onOpen = onOpen,
+            )
+        is OnlineTarget.RadioDetail ->
+            OnlineRadioDetailPage(
+                radioId = target.radioId,
+                fallbackTitle = target.title,
+                playbackState = playbackState,
+                onPlay = onPlay,
+            )
+    }
+}
+
 private suspend fun Result<Set<Long>>.thenLoadLikedSongs(): Result<List<NeteaseSong>> {
     val ids = getOrElse { return Result.failure(it) }.toList()
     if (ids.isEmpty()) return Result.success(emptyList())
@@ -256,281 +325,133 @@ private suspend fun Result<Set<Long>>.thenLoadLikedSongs(): Result<List<NeteaseS
 }
 
 @Composable
-private fun OnlineTabsRow(selected: OnlineTarget, onSelect: (OnlineTarget) -> Unit) {
-    val tabs =
-        listOf(
-            Triple(OnlineTarget.Home, "推荐", 15),
-            Triple(OnlineTarget.Search, "搜索", 15),
-            Triple(OnlineTarget.Mine, "我的", 15),
-        )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(colorResource(R.color.page_background))
-            .padding(horizontal = OnlinePagePadding, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        tabs.forEach { (target, label, size) ->
-            val active = target == selected
-            Box(
-                Modifier
-                    .padding(end = 18.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = smartisanClick { onSelect(target) },
-                    )
-                    .padding(vertical = 4.dp)
-            ) {
-                OnlineText(
-                    text = label,
-                    size = size,
-                    weight = if (active) FontWeight.Medium else FontWeight.Normal,
-                    color =
-                        if (active) colorResource(R.color.text_emphasis)
-                        else colorResource(R.color.text_tertiary),
-                )
-            }
-        }
-    }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(colorResource(R.color.divider_soft))
-    )
-}
-
-@Composable
 private fun OnlineSubHeader(title: String, onBack: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(colorResource(R.color.page_background))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .background(colorResource(R.color.online_surface))
+            .height(44.dp)
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(30.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = smartisanClick(onBack),
-                ),
-            contentAlignment = Alignment.Center,
+                )
+                .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
-            OnlineText(text = "‹", size = 24, color = colorResource(R.color.text_primary))
+            OnlineText(text = "‹", size = 24, color = colorResource(R.color.playing_title_text))
         }
-        Spacer(Modifier.width(4.dp))
-        OnlineText(text = title, size = 16, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
-    }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(colorResource(R.color.divider_soft))
-    )
-}
-
-internal fun onlineTargetTitle(target: OnlineTarget): String {
-    return when (target) {
-        OnlineTarget.Home -> "在线音乐"
-        OnlineTarget.Search -> "搜索"
-        OnlineTarget.Mine -> "我的"
-        OnlineTarget.LikedSongs -> "我喜欢的音乐"
-        OnlineTarget.DailyRecommend -> "每日推荐"
-        is OnlineTarget.PlaylistDetail -> target.title
-        is OnlineTarget.AlbumDetail -> target.title
-        is OnlineTarget.ArtistDetail -> target.title
-        is OnlineTarget.RadioDetail -> target.title
-    }
-}
-
-@Composable
-private fun OnlineLoginCard(onLogin: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = OnlinePagePadding, vertical = 10.dp)
-            .background(colorResource(R.color.surface_raised), RoundedCornerShape(8.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = smartisanClick(onLogin),
-            )
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(38.dp)
-                .background(colorResource(R.color.highlight_red), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            OnlineText(text = "♪", size = 18, color = Color.White)
-        }
+        OnlineText(
+            text = title,
+            size = 17,
+            weight = FontWeight.Medium,
+            color = colorResource(R.color.text_emphasis),
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            OnlineText(text = "登录网易云音乐", size = 15, weight = FontWeight.Medium)
-            Spacer(Modifier.height(2.dp))
-            OnlineText(
-                text = "登录后可同步每日推荐、我喜欢的音乐与自建歌单",
-                size = 11,
-                color = colorResource(R.color.text_tertiary),
-            )
-        }
-        OnlineText(text = "登录", size = 13, color = colorResource(R.color.panel_action_text))
     }
+    LibraryDivider()
+}
+
+private fun weekdayLabel(): String {
+    val labels = listOf("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+    val index = (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+    return labels[index]
 }
 
 @Composable
-private fun OnlineHomeContent(
-    loggedIn: Boolean,
-    nickname: String?,
-    onLogin: () -> Unit,
-    onOpen: (OnlineTarget) -> Unit,
-) {
-    var personalized by remember { mutableStateOf<List<NeteasePlaylist>?>(null) }
-    var albums by remember { mutableStateOf<List<NeteaseAlbum>?>(null) }
-    var topLists by remember { mutableStateOf<List<NeteasePlaylist>?>(null) }
-    var radios by remember { mutableStateOf<List<NeteaseRadio>?>(null) }
+private fun OnlineRecommendContent(loggedIn: Boolean, onOpen: (OnlineTarget) -> Unit) {
+    @Suppress("UNUSED_EXPRESSION")
+    loggedIn
+    var banners by remember { mutableStateOf<List<NeteaseBanner>>(emptyList()) }
+    var playlists by remember { mutableStateOf<List<NeteasePlaylist>>(emptyList()) }
+    var topLists by remember { mutableStateOf<List<NeteasePlaylist>>(emptyList()) }
+    var daily by remember { mutableStateOf<List<NeteaseSong>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
 
-    LaunchedEffect(loggedIn, reloadKey) {
+    LaunchedEffect(reloadKey) {
         failed = false
         coroutineScope {
             launch {
-                NeteaseRepository.personalizedPlaylists(9).onSuccess { personalized = it }
+                NeteaseRepository.banners().onSuccess { banners = it }.onFailure { failed = true }
             }
-            launch { NeteaseRepository.newAlbums().onSuccess { albums = it } }
-            launch { NeteaseRepository.topLists().onSuccess { topLists = it } }
-            launch { NeteaseRepository.radioRecommend(9).onSuccess { radios = it } }
+            launch {
+                NeteaseRepository
+                    .recommendSongs(50)
+                    .onSuccess { daily = it }
+                    .onFailure { failed = true }
+            }
+            launch {
+                NeteaseRepository
+                    .personalizedPlaylists(9)
+                    .onSuccess { playlists = it }
+                    .onFailure { failed = true }
+            }
+            launch {
+                NeteaseRepository.topLists().onSuccess { topLists = it }.onFailure { failed = true }
+            }
         }
-        failed =
-            personalized == null && albums == null && topLists == null && radios == null
     }
 
     LazyColumn(Modifier.fillMaxSize()) {
-        if (!loggedIn) {
-            item { OnlineLoginCard(onLogin) }
-        } else if (!nickname.isNullOrBlank()) {
-            item {
-                Box(Modifier.padding(horizontal = OnlinePagePadding, vertical = 8.dp)) {
-                    OnlineText(
-                        text = "你好，" + nickname,
-                        size = 13,
-                        color = colorResource(R.color.text_tertiary),
-                    )
-                }
+        if (banners.isNotEmpty()) {
+            item(key = "banner") {
+                OnlineBannerPager(banners = banners, onOpen = onOpen)
             }
         }
-        if (loggedIn) {
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = OnlinePagePadding, vertical = 6.dp),
+        item(key = "jingxuan") { OnlineSectionTitle("网易云精选") }
+        item(key = "daily") {
+            OnlineFeatureCard(
+                label = weekdayLabel(),
+                title = "今日推荐歌曲",
+                subtitle = if (daily.isEmpty()) "每日 6:00 更新" else daily.size.toString() + " 首歌曲",
+                covers = daily.take(3).map { it.coverUrl },
+                onClick = { onOpen(OnlineTarget.DailyRecommend) },
+            )
+        }
+        if (playlists.isNotEmpty()) {
+            item(key = "playlist-title") {
+                OnlineSectionTitle(
+                    title = "热门推荐精选集",
+                    action = "全部",
+                    onActionClick = { onOpen(OnlineTarget.PlaylistDetail(playlists.first().id, playlists.first().name)) },
+                )
+            }
+            item(key = "playlist-row") {
+                LazyRow(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OnlineShortcut("每日推荐", Modifier.weight(1f)) {
-                        onOpen(OnlineTarget.DailyRecommend)
-                    }
-                    OnlineShortcut("我喜欢的音乐", Modifier.weight(1f)) {
-                        onOpen(OnlineTarget.LikedSongs)
-                    }
-                }
-            }
-        }
-        val playlistItems = personalized.orEmpty()
-        if (playlistItems.isNotEmpty()) {
-            item { OnlineSectionTitle("推荐歌单") }
-            item {
-                LazyRow(
-                    contentPadding =
-                        androidx.compose.foundation.layout.PaddingValues(horizontal = OnlinePagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(playlistItems, key = { it.id }) { playlist ->
-                        OnlineCell(
+                    items(playlists, key = { "pl-" + it.id }) { playlist ->
+                        OnlineCoverCard(
                             coverUrl = playlist.coverUrl,
                             title = playlist.name,
-                            subtitle =
-                                if (playlist.playCount > 0L) formatPlayCount(playlist.playCount) + " 播放"
-                                else null,
-                        ) {
-                            onOpen(OnlineTarget.PlaylistDetail(playlist.id, playlist.name))
-                        }
+                            subtitle = if (playlist.trackCount > 0) playlist.trackCount.toString() + " 首歌曲" else null,
+                            onClick = { onOpen(OnlineTarget.PlaylistDetail(playlist.id, playlist.name)) },
+                        )
                     }
                 }
             }
         }
-        val albumItems = albums.orEmpty()
-        if (albumItems.isNotEmpty()) {
-            item { OnlineSectionTitle("新碟上架") }
-            item {
-                LazyRow(
-                    contentPadding =
-                        androidx.compose.foundation.layout.PaddingValues(horizontal = OnlinePagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(albumItems, key = { it.id }) { album ->
-                        OnlineCell(
-                            coverUrl = album.coverUrl,
-                            title = album.name,
-                            subtitle = album.artistName,
-                        ) {
-                            onOpen(OnlineTarget.AlbumDetail(album.id, album.name))
-                        }
-                    }
-                }
+        if (topLists.isNotEmpty()) {
+            item(key = "toplist-title") { OnlineSectionTitle("热歌人气榜") }
+            items(topLists.take(6), key = { "top-" + it.id }) { playlist ->
+                OnlineCellRow(
+                    coverUrl = playlist.coverUrl,
+                    title = playlist.name,
+                    subtitle = formatPlayCount(playlist.playCount) + " 播放",
+                    onClick = { onOpen(OnlineTarget.PlaylistDetail(playlist.id, playlist.name)) },
+                )
             }
         }
-        val topItems = topLists.orEmpty()
-        if (topItems.isNotEmpty()) {
-            item { OnlineSectionTitle("排行榜") }
-            item {
-                LazyRow(
-                    contentPadding =
-                        androidx.compose.foundation.layout.PaddingValues(horizontal = OnlinePagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(topItems, key = { it.id }) { playlist ->
-                        OnlineCell(
-                            coverUrl = playlist.coverUrl,
-                            title = playlist.name,
-                            subtitle = "更新中",
-                        ) {
-                            onOpen(OnlineTarget.PlaylistDetail(playlist.id, playlist.name))
-                        }
-                    }
-                }
-            }
-        }
-        val radioItems = radios.orEmpty()
-        if (radioItems.isNotEmpty()) {
-            item { OnlineSectionTitle("播客推荐") }
-            item {
-                LazyRow(
-                    contentPadding =
-                        androidx.compose.foundation.layout.PaddingValues(horizontal = OnlinePagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(radioItems, key = { it.id }) { radio ->
-                        OnlineCell(
-                            coverUrl = radio.coverUrl,
-                            title = radio.name,
-                            subtitle = radio.djName.takeIf { it.isNotBlank() },
-                        ) {
-                            onOpen(OnlineTarget.RadioDetail(radio.id, radio.name))
-                        }
-                    }
-                }
-            }
-        }
-        if (failed) {
-            item {
+        if (failed && banners.isEmpty() && playlists.isEmpty()) {
+            item(key = "failed") {
                 OnlineStatusMessage(
                     text = "在线内容加载失败，请检查网络或稍后重试",
                     actionLabel = "重试",
@@ -543,19 +464,239 @@ private fun OnlineHomeContent(
 }
 
 @Composable
-private fun OnlineShortcut(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun OnlineBannerPager(banners: List<NeteaseBanner>, onOpen: (OnlineTarget) -> Unit) {
+    val pagerState = rememberPagerState(pageCount = { banners.size })
+    LaunchedEffect(banners.size) {
+        if (banners.size <= 1) return@LaunchedEffect
+        while (true) {
+            delay(4500L)
+            val next = (pagerState.currentPage + 1) % banners.size
+            pagerState.animateScrollToPage(next)
+        }
+    }
     Box(
-        modifier
-            .background(colorResource(R.color.surface_raised), RoundedCornerShape(8.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = smartisanClick(onClick),
-            )
-            .padding(vertical = 14.dp),
-        contentAlignment = Alignment.Center,
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        OnlineText(text = label, size = 14)
+        HorizontalPager(state = pagerState, pageSpacing = 8.dp) { page ->
+            val banner = banners[page]
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = smartisanClick {
+                            when (banner.targetType) {
+                                1000 ->
+                                    onOpen(
+                                        OnlineTarget.PlaylistDetail(banner.targetId, banner.title.ifBlank { "歌单" })
+                                    )
+                                10 ->
+                                    onOpen(OnlineTarget.AlbumDetail(banner.targetId, banner.title.ifBlank { "专辑" }))
+                                else -> Unit
+                            }
+                        },
+                    )
+            ) {
+                NeteaseCover(
+                    url = banner.imageUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 8.dp,
+                )
+            }
+        }
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            repeat(banners.size) { index ->
+                val active = index == pagerState.currentPage
+                Box(
+                    Modifier
+                        .size(if (active) 6.dp else 5.dp)
+                        .background(
+                            if (active) Color.White else Color.White.copy(alpha = 0.55f),
+                            CircleShape,
+                        )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnlinePlaylistTabContent(onOpen: (OnlineTarget) -> Unit) {
+    var playlists by remember { mutableStateOf<List<NeteasePlaylist>>(emptyList()) }
+    var topLists by remember { mutableStateOf<List<NeteasePlaylist>>(emptyList()) }
+    var failed by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(reloadKey) {
+        failed = false
+        coroutineScope {
+            launch {
+                NeteaseRepository
+                    .personalizedPlaylists(18)
+                    .onSuccess { playlists = it }
+                    .onFailure { failed = true }
+            }
+            launch {
+                NeteaseRepository.topLists().onSuccess { topLists = it }.onFailure { failed = true }
+            }
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "hot") { OnlineSectionTitle("热门推荐精选集") }
+        items(playlists, key = { "pl-" + it.id }) { playlist ->
+            OnlineCellRow(
+                coverUrl = playlist.coverUrl,
+                title = playlist.name,
+                subtitle =
+                    if (playlist.trackCount > 0) playlist.trackCount.toString() + " 首歌曲"
+                    else playlist.creatorName,
+                onClick = { onOpen(OnlineTarget.PlaylistDetail(playlist.id, playlist.name)) },
+            )
+        }
+        if (topLists.isNotEmpty()) {
+            item(key = "top") { OnlineSectionTitle("排行榜") }
+            items(topLists, key = { "top-" + it.id }) { playlist ->
+                OnlineCellRow(
+                    coverUrl = playlist.coverUrl,
+                    title = playlist.name,
+                    subtitle = formatPlayCount(playlist.playCount) + " 播放",
+                    onClick = { onOpen(OnlineTarget.PlaylistDetail(playlist.id, playlist.name)) },
+                )
+            }
+        }
+        if (failed && playlists.isEmpty()) {
+            item {
+                OnlineStatusMessage(
+                    text = "歌单加载失败，请检查网络或稍后重试",
+                    actionLabel = "重试",
+                    onAction = { reloadKey += 1 },
+                )
+            }
+        }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun OnlineArtistTabContent(onOpen: (OnlineTarget) -> Unit) {
+    var artists by remember { mutableStateOf<List<NeteaseArtist>>(emptyList()) }
+    var failed by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(reloadKey) {
+        failed = false
+        NeteaseRepository
+            .topArtists(30)
+            .onSuccess { artists = it }
+            .onFailure { failed = true }
+    }
+
+    LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "title") { OnlineSectionTitle("热门艺术家") }
+        items(artists, key = { "ar-" + it.id }) { artist ->
+            val parts = buildList {
+                if (artist.aliases.isNotEmpty()) add(artist.aliases.joinToString("/"))
+                if (artist.musicSize > 0) add(artist.musicSize.toString() + " 首歌曲")
+                if (artist.albumSize > 0) add(artist.albumSize.toString() + " 张专辑")
+            }
+            OnlineCellRow(
+                coverUrl = artist.coverUrl,
+                title = artist.name,
+                subtitle = parts.joinToString(" · "),
+                onClick = { onOpen(OnlineTarget.ArtistDetail(artist.id, artist.name)) },
+            )
+        }
+        if (failed && artists.isEmpty()) {
+            item {
+                OnlineStatusMessage(
+                    text = "艺术家加载失败，请检查网络或稍后重试",
+                    actionLabel = "重试",
+                    onAction = { reloadKey += 1 },
+                )
+            }
+        }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun OnlineRadioContent(onOpen: (OnlineTarget) -> Unit) {
+    var radios by remember { mutableStateOf<List<NeteaseRadio>>(emptyList()) }
+    var programs by remember { mutableStateOf<List<NeteaseProgram>>(emptyList()) }
+    var failed by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(reloadKey) {
+        failed = false
+        NeteaseRepository
+            .radioRecommend(9)
+            .onSuccess { list ->
+                radios = list
+                val first = list.firstOrNull()
+                if (first != null) {
+                    NeteaseRepository.djPrograms(first.id, 6).onSuccess { programs = it }
+                }
+            }
+            .onFailure { failed = true }
+    }
+
+    LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "radio") { OnlineSectionTitle("网易云电台") }
+        item(key = "program") {
+            OnlineFeatureCard(
+                label = weekdayLabel(),
+                title = "今日推荐节目",
+                subtitle = if (programs.isEmpty()) "为你挑选的播客节目" else programs.size.toString() + " 期节目",
+                covers = programs.take(3).map { it.coverUrl },
+                onClick = {
+                    radios.firstOrNull()?.let { onOpen(OnlineTarget.RadioDetail(it.id, it.name)) }
+                },
+            )
+        }
+        if (radios.isNotEmpty()) {
+            item(key = "hot-radio") {
+                OnlineSectionTitle(
+                    title = "热门播客",
+                    action = "全部",
+                    onActionClick = { radios.firstOrNull()?.let { onOpen(OnlineTarget.RadioDetail(it.id, it.name)) } },
+                )
+            }
+            item(key = "radio-row") {
+                LazyRow(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(radios, key = { "rd-" + it.id }) { radio ->
+                        OnlineCoverCard(
+                            coverUrl = radio.coverUrl,
+                            title = radio.name,
+                            subtitle = if (radio.djName.isNotBlank()) radio.djName else null,
+                            onClick = { onOpen(OnlineTarget.RadioDetail(radio.id, radio.name)) },
+                        )
+                    }
+                }
+            }
+        }
+        if (failed) {
+            item {
+                OnlineStatusMessage(
+                    text = "电台加载失败，请检查网络或稍后重试",
+                    actionLabel = "重试",
+                    onAction = { reloadKey += 1 },
+                )
+            }
+        }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -572,7 +713,10 @@ private fun OnlineMineContent(
     var playlists by remember { mutableStateOf<List<NeteasePlaylist>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(0) }
+    var likedCount by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(loggedIn) {
         if (!loggedIn) {
@@ -583,18 +727,23 @@ private fun OnlineMineContent(
             .userPlaylists()
             .onSuccess { playlists = it }
             .onFailure { error = it.message ?: "歌单加载失败" }
-        NeteaseRepository.refreshLikes()
+        NeteaseRepository.refreshLikes().onSuccess { likedCount = it.size }
     }
 
     LazyColumn(Modifier.fillMaxSize()) {
-        item {
+        item(key = "profile") {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = OnlinePagePadding, vertical = 14.dp),
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = smartisanClick { if (!loggedIn) onLogin() },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NeteaseCover(url = avatarUrl, modifier = Modifier.size(56.dp), cornerRadius = 28.dp)
+                if (loggedIn) NeteaseCover(url = avatarUrl, modifier = Modifier.size(56.dp), cornerRadius = 28.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     OnlineText(
@@ -604,119 +753,85 @@ private fun OnlineMineContent(
                     )
                     Spacer(Modifier.height(3.dp))
                     OnlineText(
-                        text = if (loggedIn) signature.ifBlank { "网易云音乐账号已连接" } else "登录后可管理歌单与喜欢的音乐",
-                        size = 11,
+                        text =
+                            if (loggedIn) signature.ifBlank { "网易云音乐账号已连接" }
+                            else "登录后可同步每日推荐与自建歌单",
+                        size = 12,
                         color = colorResource(R.color.text_tertiary),
                         maxLines = 2,
                     )
                 }
                 if (!loggedIn) {
-                    Box(
-                        Modifier
-                            .background(colorResource(R.color.highlight_red), CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = smartisanClick(onLogin),
-                            )
-                            .padding(horizontal = 16.dp, vertical = 7.dp)
-                    ) {
-                        OnlineText(text = "登录", size = 13, color = Color.White)
-                    }
+                    OnlineText(text = "登录", size = 13, color = colorResource(R.color.panel_action_text))
                 }
             }
+            LibraryDivider()
+        }
+        item(key = "mine-title") { OnlineSectionTitle("我的音乐") }
+        item(key = "filter") {
+            OnlineSegmentedBar(
+                labels = listOf("全部", "歌单", "专辑", "播客"),
+                selected = filter,
+                onSelected = { filter = it },
+            )
+        }
+        item(key = "liked") {
+            LibrarySummaryRow(
+                title = "我喜欢的音乐",
+                subtitle =
+                    if (loggedIn) "歌单 · " + likedCount.toString() + " 首歌曲" else "登录后同步你标记红心的歌曲",
+                onClick = {
+                    if (loggedIn) onOpen(OnlineTarget.LikedSongs) else onLogin()
+                },
+                showArrow = true,
+            )
+            LibraryDivider()
+        }
+        item(key = "create") {
+            LibrarySummaryRow(
+                title = "新建歌单",
+                subtitle = "创建一个新的网易云歌单",
+                onClick = {
+                    if (loggedIn) creating = true else onLogin()
+                },
+                showArrow = true,
+            )
+            LibraryDivider()
+        }
+        when (filter) {
+            1, 0 -> {
+                val list = playlists.orEmpty()
+                items(list, key = { "mine-" + it.id }) { playlist ->
+                    OnlineCellRow(
+                        coverUrl = playlist.coverUrl,
+                        title = playlist.name,
+                        subtitle = "歌单 · " + playlist.trackCount.toString() + " 首歌曲",
+                        onClick = { onOpen(OnlineTarget.PlaylistDetail(playlist.id, playlist.name)) },
+                    )
+                }
+                if (loggedIn && playlists != null && list.isEmpty()) {
+                    item { OnlineStatusMessage(text = "还没有自建歌单") }
+                }
+            }
+            else -> {
+                item { OnlineStatusMessage(text = if (loggedIn) "暂无内容" else "登录后可查看") }
+            }
+        }
+        if (error != null) {
+            item { OnlineStatusMessage(text = error ?: "") }
         }
         if (loggedIn) {
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = OnlinePagePadding, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OnlineShortcut("我喜欢的音乐", Modifier.weight(1f)) {
-                        onOpen(OnlineTarget.LikedSongs)
-                    }
-                    OnlineShortcut("新建歌单", Modifier.weight(1f)) { creating = true }
-                }
-            }
-            item { OnlineSectionTitle("我的歌单") }
-            when {
-                error != null ->
-                    item {
-                        OnlineStatusMessage(
-                            text = error!!,
-                            actionLabel = "重试",
-                            onAction = {
-                                error = null
-                                scope.launch {
-                                    NeteaseRepository
-                                        .userPlaylists()
-                                        .onSuccess { playlists = it }
-                                        .onFailure { error = it.message }
-                                }
-                            },
-                        )
-                    }
-                playlists == null -> item { OnlineStatusMessage(text = "正在加载歌单…") }
-                playlists!!.isEmpty() -> item { OnlineStatusMessage(text = "还没有歌单") }
-                else ->
-                    items(playlists!!, key = { it.id }) { playlist ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick =
-                                        smartisanClick {
-                                            onOpen(
-                                                OnlineTarget.PlaylistDetail(playlist.id, playlist.name)
-                                            )
-                                        },
-                                )
-                                .padding(horizontal = OnlinePagePadding, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            NeteaseCover(
-                                url = playlist.coverUrl,
-                                modifier = Modifier.size(48.dp),
-                                cornerRadius = 5.dp,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                OnlineText(text = playlist.name, size = 15)
-                                Spacer(Modifier.height(2.dp))
-                                OnlineText(
-                                    text = playlist.trackCount.toString() + " 首",
-                                    size = 11,
-                                    color = colorResource(R.color.text_tertiary),
-                                )
-                            }
-                            OnlineText(text = "›", size = 18, color = colorResource(R.color.text_disabled_gray))
-                        }
-                        OnlineDivider()
-                    }
-            }
-            item {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = OnlinePagePadding, vertical = 20.dp)
-                        .border(1.dp, colorResource(R.color.input_border), RoundedCornerShape(8.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = smartisanClick(onLogout),
-                        )
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    OnlineText(text = "退出网易云账号", size = 14, color = colorResource(R.color.text_tertiary))
-                }
+            item(key = "logout-spacer") { Spacer(Modifier.height(20.dp)) }
+            item(key = "logout") {
+                LibrarySummaryRow(
+                    title = "退出登录",
+                    subtitle = "",
+                    onClick = onLogout,
+                    titleColor = colorResource(R.color.panel_action_text),
+                )
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item { Spacer(Modifier.height(20.dp)) }
     }
 
     if (creating) {
@@ -727,11 +842,11 @@ private fun OnlineMineContent(
                 scope.launch {
                     NeteaseRepository
                         .createPlaylist(name)
-                        .onSuccess { newName ->
-                            playlists = null
+                        .onSuccess {
+                            showOnlineToast(context, "已创建歌单：" + name)
                             NeteaseRepository.userPlaylists().onSuccess { playlists = it }
                         }
-                        .onFailure { error = it.message ?: "新建歌单失败" }
+                        .onFailure { showOnlineToast(context, "创建失败：" + (it.message ?: "未知错误")) }
                 }
             },
         )
@@ -742,30 +857,32 @@ private fun OnlineMineContent(
 private fun OnlineSearchContent(
     likedIds: Set<Long>,
     playbackState: SongPlaybackState,
+    onPlay: (List<NeteaseSong>, Int) -> Unit,
     onTrackMore: (NeteaseSong) -> Unit,
     onOpen: (OnlineTarget) -> Unit,
 ) {
-    val browser = LocalPlaybackBrowser.current
     var keyword by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(NeteaseSearchType.Song) }
-    var result by remember { mutableStateOf<NeteaseSearchResult?>(null) }
-    var searching by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<com.smartisan.music.data.online.NeteaseSearchResult?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun submit(text: String) {
-        if (text.isBlank() || searching) return
-        searching = true
-        error = null
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        keyword = trimmed
         scope.launch {
+            loading = true
+            failed = false
             NeteaseRepository
-                .search(text.trim(), type, limit = 40)
+                .search(trimmed, type, 30, 0)
                 .onSuccess { result = it }
                 .onFailure {
+                    failed = true
                     result = null
-                    error = it.message ?: "搜索失败"
                 }
-            searching = false
+            loading = false
         }
     }
 
@@ -773,231 +890,156 @@ private fun OnlineSearchContent(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = OnlinePagePadding, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier
-                    .weight(1f)
-                    .background(colorResource(R.color.surface_raised), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OnlineText(text = "搜索", size = 12, color = colorResource(R.color.text_tertiary))
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.weight(1f)) {
-                    if (keyword.isEmpty()) {
-                        OnlineText(
-                            text = "歌曲、歌手、专辑、歌单",
-                            size = 14,
-                            color = colorResource(R.color.text_placeholder),
-                        )
-                    }
-                    BasicTextField(
-                        value = keyword,
-                        onValueChange = { keyword = it },
-                        textStyle =
-                            TextStyle(color = colorResource(R.color.text_primary), fontSize = 14.sp),
-                        cursorBrush = SolidColor(colorResource(R.color.highlight_red)),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { submit(keyword) }),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = smartisanClick { submit(keyword) },
+                    .weight(1f)
+                    .height(34.dp)
+                    .smartisanPainterBackground(
+                        rememberSmartisanDrawablePainter(R.drawable.search_field)
                     )
-                    .padding(horizontal = 6.dp, vertical = 8.dp)
+                    .padding(start = 30.dp, end = 10.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                OnlineText(text = "搜索", size = 14, color = colorResource(R.color.panel_action_text))
-            }
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = OnlinePagePadding, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SearchTypeChip("单曲", type == NeteaseSearchType.Song) {
-                type = NeteaseSearchType.Song
-                if (keyword.isNotBlank()) submit(keyword)
-            }
-            SearchTypeChip("歌手", type == NeteaseSearchType.Artist) {
-                type = NeteaseSearchType.Artist
-                if (keyword.isNotBlank()) submit(keyword)
-            }
-            SearchTypeChip("专辑", type == NeteaseSearchType.Album) {
-                type = NeteaseSearchType.Album
-                if (keyword.isNotBlank()) submit(keyword)
-            }
-            SearchTypeChip("歌单", type == NeteaseSearchType.Playlist) {
-                type = NeteaseSearchType.Playlist
-                if (keyword.isNotBlank()) submit(keyword)
-            }
-        }
-        when {
-            searching -> OnlineStatusMessage(text = "正在搜索…")
-            error != null -> OnlineStatusMessage(
-                text = error!!,
-                actionLabel = "重试",
-                onAction = { submit(keyword) },
-            )
-            result == null -> OnlineStatusMessage(text = "输入关键词后回车搜索")
-            else -> {
-                val current = result!!
-                LazyColumn(Modifier.fillMaxSize()) {
-                    val songs = current.songs
-                    if (songs.isNotEmpty()) {
-                        items(songs, key = { "song-" + it.id }) { song ->
-                            val index = songs.indexOf(song)
-                            OnlineTrackRow(
-                                index = index,
-                                song = song,
-                                playing = playbackState.mediaId == onlineMediaId(song.id),
-                                liked = song.id in likedIds,
-                                showCover = true,
-                                onClick = { playOnlineSongs(browser, songs, index) },
-                                onMoreClick = { onTrackMore(song) },
-                            )
-                        }
-                    }
-                    val artists = current.artists
-                    if (artists.isNotEmpty()) {
-                        item(key = "artist-title") { OnlineSectionTitle("歌手") }
-                        items(artists, key = { "artist-" + it.id }) { artist ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick =
-                                            smartisanClick {
-                                                onOpen(OnlineTarget.ArtistDetail(artist.id, artist.name))
-                                            },
-                                    )
-                                    .padding(horizontal = OnlinePagePadding, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                NeteaseCover(
-                                    url = artist.coverUrl,
-                                    modifier = Modifier.size(44.dp),
-                                    cornerRadius = 22.dp,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                OnlineText(text = artist.name, size = 15, modifier = Modifier.weight(1f))
+                Image(
+                    rememberSmartisanDrawablePainter(R.drawable.search_bar_left_icon),
+                    null,
+                    Modifier.size(15.dp),
+                )
+                BasicTextField(
+                    value = keyword,
+                    onValueChange = { keyword = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle =
+                        TextStyle(
+                            color = colorResource(R.color.setting_item_text_color),
+                            fontSize = 13.5.sp,
+                        ),
+                    cursorBrush = SolidColor(colorResource(R.color.playing_red)),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { submit(keyword) }),
+                    decorationBox = { inner ->
+                        Box {
+                            if (keyword.isEmpty()) {
                                 OnlineText(
-                                    text = "›",
-                                    size = 18,
-                                    color = colorResource(R.color.text_disabled_gray),
+                                    text = "搜索 歌曲、歌手、专辑、歌单",
+                                    size = 13,
+                                    color = colorResource(R.color.text_placeholder),
                                 )
                             }
+                            inner()
                         }
+                    },
+                )
+            }
+            OnlineText(
+                text = "搜索",
+                size = 14,
+                color = colorResource(R.color.panel_action_text),
+                modifier =
+                    Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = smartisanClick { submit(keyword) },
+                        )
+                        .padding(start = 12.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
+            )
+        }
+        OnlineSegmentedBar(
+            labels = listOf("单曲", "歌手", "专辑", "歌单"),
+            selected =
+                when (type) {
+                    NeteaseSearchType.Song -> 0
+                    NeteaseSearchType.Artist -> 1
+                    NeteaseSearchType.Album -> 2
+                    NeteaseSearchType.Playlist -> 3
+                },
+            onSelected = { index ->
+                type =
+                    when (index) {
+                        0 -> NeteaseSearchType.Song
+                        1 -> NeteaseSearchType.Artist
+                        2 -> NeteaseSearchType.Album
+                        else -> NeteaseSearchType.Playlist
                     }
-                    val albums = current.albums
-                    if (albums.isNotEmpty()) {
-                        item(key = "album-title") { OnlineSectionTitle("专辑") }
-                        items(albums, key = { "album-" + it.id }) { album ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick =
-                                            smartisanClick {
-                                                onOpen(OnlineTarget.AlbumDetail(album.id, album.name))
-                                            },
-                                    )
-                                    .padding(horizontal = OnlinePagePadding, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                NeteaseCover(url = album.coverUrl, modifier = Modifier.size(44.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    OnlineText(text = album.name, size = 15)
-                                    OnlineText(
-                                        text = album.artistName,
-                                        size = 11,
-                                        color = colorResource(R.color.text_tertiary),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    val playlists = current.playlists
-                    if (playlists.isNotEmpty()) {
-                        item(key = "playlist-title") { OnlineSectionTitle("歌单") }
-                        items(playlists, key = { "playlist-" + it.id }) { playlist ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick =
-                                            smartisanClick {
-                                                onOpen(
-                                                    OnlineTarget.PlaylistDetail(playlist.id, playlist.name)
-                                                )
-                                            },
-                                    )
-                                    .padding(horizontal = OnlinePagePadding, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                NeteaseCover(url = playlist.coverUrl, modifier = Modifier.size(44.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    OnlineText(text = playlist.name, size = 15)
-                                    OnlineText(
-                                        text = playlist.trackCount.toString() + " 首 · " + playlist.creatorName,
-                                        size = 11,
-                                        color = colorResource(R.color.text_tertiary),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (
-                        songs.isEmpty() && artists.isEmpty() && albums.isEmpty() && playlists.isEmpty()
-                    ) {
-                        item { OnlineStatusMessage(text = "没有找到相关内容") }
-                    }
-                    item { Spacer(Modifier.height(16.dp)) }
+                if (keyword.isNotBlank()) submit(keyword)
+            },
+        )
+
+        val current = result
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (loading) {
+                item { OnlineStatusMessage(text = "正在搜索…") }
+            } else if (failed) {
+                item {
+                    OnlineStatusMessage(
+                        text = "搜索失败，请稍后重试",
+                        actionLabel = "重试",
+                        onAction = { submit(keyword) },
+                    )
                 }
+            } else if (current == null) {
+                item { OnlineStatusMessage(text = "输入关键词后回车搜索") }
+            } else {
+                val songs = current.songs
+                val artists = current.artists
+                val albums = current.albums
+                val playlists = current.playlists
+                if (songs.isNotEmpty()) {
+                    item(key = "song-title") { OnlineSectionTitle("单曲") }
+                    itemsIndexed(songs, key = { _, song -> "s-" + song.id }) { index, song ->
+                        OnlineTrackRow(
+                            index = index,
+                            song = song,
+                            playing = playbackState.mediaId == onlineMediaId(song.id) && playbackState.playing,
+                            liked = song.id in likedIds,
+                            onClick = { onPlay(songs, index) },
+                            onMoreClick = { onTrackMore(song) },
+                        )
+                    }
+                }
+                if (artists.isNotEmpty()) {
+                    item(key = "artist-title") { OnlineSectionTitle("歌手") }
+                    items(artists, key = { "ar-" + it.id }) { artist ->
+                        OnlineCellRow(
+                            coverUrl = artist.coverUrl,
+                            title = artist.name,
+                            subtitle = if (artist.albumSize > 0) artist.albumSize.toString() + " 张专辑" else null,
+                            onClick = { onOpen(OnlineTarget.ArtistDetail(artist.id, artist.name)) },
+                        )
+                    }
+                }
+                if (albums.isNotEmpty()) {
+                    item(key = "album-title") { OnlineSectionTitle("专辑") }
+                    items(albums, key = { "al-" + it.id }) { album ->
+                        OnlineCellRow(
+                            coverUrl = album.coverUrl,
+                            title = album.name,
+                            subtitle = album.artistName,
+                            onClick = { onOpen(OnlineTarget.AlbumDetail(album.id, album.name)) },
+                        )
+                    }
+                }
+                if (playlists.isNotEmpty()) {
+                    item(key = "playlist-title") { OnlineSectionTitle("歌单") }
+                    items(playlists, key = { "pl-" + it.id }) { playlist ->
+                        OnlineCellRow(
+                            coverUrl = playlist.coverUrl,
+                            title = playlist.name,
+                            subtitle = playlist.trackCount.toString() + " 首 · " + playlist.creatorName,
+                            onClick = { onOpen(OnlineTarget.PlaylistDetail(playlist.id, playlist.name)) },
+                        )
+                    }
+                }
+                if (songs.isEmpty() && artists.isEmpty() && albums.isEmpty() && playlists.isEmpty()) {
+                    item { OnlineStatusMessage(text = "没有找到相关内容") }
+                }
+                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
 }
-
-@Composable
-private fun SearchTypeChip(label: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .background(
-                if (active) colorResource(R.color.highlight_red).copy(alpha = 0.12f)
-                else colorResource(R.color.surface_raised),
-                RoundedCornerShape(14.dp),
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = smartisanClick(onClick),
-            )
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-    ) {
-        OnlineText(
-            text = label,
-            size = 12,
-            color = if (active) colorResource(R.color.highlight_red) else colorResource(R.color.text_tertiary),
-        )
-    }
-}
-

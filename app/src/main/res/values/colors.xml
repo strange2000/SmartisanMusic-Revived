@@ -27,4 +27,14 @@
     <color name="playing_time_text">#737272</color>
     <color name="title_bar_background">#ffffff</color>
     <color name="quickbar_grid_background">#eaeaea</color>
+    <!-- 在线（网易云）页：分组条、胶囊页签、推荐卡 -->
+    <color name="online_surface">#ffffff</color>
+    <color name="online_section_bar">#f1f1f1</color>
+    <color name="online_section_text">#3c3c3c</color>
+    <color name="online_section_action">#8a8a8a</color>
+    <color name="online_pill_selected">#fdebeb</color>
+    <color name="online_pill_text">#4a4a4a</color>
+    <color name="online_feature_card">#fff4f4</color>
+    <color name="online_feature_text">#2b2b2b</color>
+    <color name="online_feature_sub">#9a9a9a</color>
 </resources>

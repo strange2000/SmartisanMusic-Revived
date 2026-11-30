@@ -113,6 +113,9 @@ object NeteaseRepository {
 
     suspend fun topLists(): Result<List<NeteasePlaylist>> = runCatchingIo { NeteaseApi.topLists() }
 
+    suspend fun topArtists(limit: Int = 30): Result<List<NeteaseArtist>> =
+        runCatchingIo { NeteaseApi.topArtists(limit) }
+
     suspend fun search(
         keyword: String,
         type: NeteaseSearchType,

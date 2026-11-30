@@ -102,6 +102,42 @@ internal object NeteaseApi {
         return parsePlaylistArray(json.optJSONArray("list"))
     }
 
+    fun topArtists(limit: Int = 30): List<NeteaseArtist> {
+        val payload = JSONObject()
+            .put("limit", limit)
+            .put("offset", 0)
+            .put("total", true)
+        val json = NeteaseHttp.postWeapi("/api/artist/top", payload)
+        val artists = json.optJSONArray("artists") ?: return emptyList()
+        return buildList {
+            for (index in 0 until artists.length()) {
+                val item = artists.optJSONObject(index) ?: continue
+                val name = item.optString("name")
+                if (name.isBlank()) continue
+                val aliasArray = item.optJSONArray("alias")
+                val aliases =
+                    buildList {
+                        if (aliasArray != null) {
+                            for (i in 0 until aliasArray.length()) {
+                                val alias = aliasArray.optString(i)
+                                if (alias.isNotBlank()) add(alias)
+                            }
+                        }
+                    }
+                add(
+                    NeteaseArtist(
+                        id = item.optLong("id"),
+                        name = name,
+                        coverUrl = artwork(item.optString("picUrl"), CoverSize),
+                        albumSize = item.optInt("albumSize"),
+                        aliases = aliases,
+                        musicSize = item.optInt("musicSize"),
+                    )
+                )
+            }
+        }
+    }
+
     fun search(keyword: String, type: NeteaseSearchType, limit: Int, offset: Int): NeteaseSearchResult {
         val payload = JSONObject()
             .put("s", keyword)
