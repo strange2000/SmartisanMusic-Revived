@@ -243,6 +243,65 @@ internal fun NeteasePlaylistPickerDialog(
 }
 
 @Composable
+internal fun NeteaseDeletePlaylistDialog(
+    playlistName: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    SmartisanModal(onDismiss = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(colorResource(R.color.surface_card))
+                .padding(18.dp)
+        ) {
+            OnlineText(text = "删除歌单", size = 16, weight = FontWeight.Medium)
+            Spacer(Modifier.height(12.dp))
+            OnlineText(
+                text = "确定删除「" + playlistName + "」吗？此操作不可撤销。",
+                size = 14,
+                color = colorResource(R.color.text_tertiary),
+                maxLines = 3,
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = smartisanClick(onDismiss),
+                        )
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OnlineText(text = "取消", size = 14, color = colorResource(R.color.text_tertiary))
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colorResource(R.color.highlight_red))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = smartisanClick(onConfirm),
+                        )
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OnlineText(text = "删除", size = 14, color = androidx.compose.ui.graphics.Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun NeteaseCreatePlaylistDialog(
     onDismiss: () -> Unit,
     onCreated: (String) -> Unit,

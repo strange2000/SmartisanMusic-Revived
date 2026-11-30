@@ -6,7 +6,7 @@
     </style>
     <style name="Theme.Music.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/page_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_modern</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_original</item>
         <item name="postSplashScreenTheme">@style/Theme.Music</item>
     </style>
 </resources>

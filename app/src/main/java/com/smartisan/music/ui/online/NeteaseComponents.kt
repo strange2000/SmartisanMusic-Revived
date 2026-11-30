@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -225,12 +227,17 @@ internal fun OnlineCellRow(
     subtitle: String?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     LibrarySummaryRow(
         title = title,
         subtitle = subtitle.orEmpty(),
         onClick = onClick,
-        modifier = modifier,
+        modifier = if (onLongClick != null) {
+            modifier.pointerInput(onLongClick) {
+                detectTapGestures(onLongPress = { onLongClick() })
+            }
+        } else modifier,
         leadingContent = {
             Box(
                 Modifier
@@ -407,6 +414,7 @@ internal fun OnlineDetailHeader(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     onSubtitleClick: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().libraryTexture(R.drawable.ablum_crosstexture_bg)) {
         Row(
@@ -496,6 +504,24 @@ internal fun OnlineDetailHeader(
                 .height(45.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onDelete != null) {
+                Box(
+                    Modifier
+                        .size(45.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = smartisanClick(onDelete),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        rememberSmartisanDrawablePainter(R.drawable.titlebar_btn_delete_selector),
+                        null,
+                        Modifier.size(22.dp),
+                    )
+                }
+            }
             DetailAction(
                 stringResource(R.string.cd_play_all),
                 R.drawable.btn_icon_play_selector,

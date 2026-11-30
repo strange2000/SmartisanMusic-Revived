@@ -118,6 +118,7 @@ internal fun OnlinePlaylistDetailPage(
     onPlay: (List<NeteaseSong>, Int) -> Unit,
     onTrackMore: (NeteaseSong) -> Unit,
     onOpen: (OnlineTarget) -> Unit,
+    onRequestDeletePlaylist: (Long, String) -> Unit,
 ) {
     var detail by remember { mutableStateOf<NeteasePlaylistDetail?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -161,6 +162,9 @@ internal fun OnlinePlaylistDetailPage(
                             songCount = songs.size,
                             onPlayAll = { onPlay(songs, 0) },
                             onShuffle = { onPlay(songs, (0 until songs.size).random()) },
+                            onDelete = {
+                                onRequestDeletePlaylist(playlistId, playlist.name.ifBlank { fallbackTitle })
+                            },
                         )
                         if (playlist.description.isNotBlank()) {
                             OnlineText(

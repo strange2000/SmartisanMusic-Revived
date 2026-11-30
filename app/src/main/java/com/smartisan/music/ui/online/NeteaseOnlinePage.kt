@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -134,6 +133,8 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
     var tab by remember { mutableStateOf(TabRecommend) }
     var searchOpen by remember { mutableStateOf(false) }
     var actionSong by remember { mutableStateOf<NeteaseSong?>(null) }
+    var pendingDelete by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var mineReloadKey by remember { mutableStateOf(0) }
 
     val loginLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -154,6 +155,29 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
 
     fun play(songs: List<NeteaseSong>, startIndex: Int = 0) {
         playOnlineSongs(browser, songs, startIndex)
+    }
+
+    fun confirmDeletePlaylist(playlistId: Long, playlistName: String) {
+        pendingDelete = playlistId to playlistName
+    }
+
+    fun deletePlaylist() {
+        val target = pendingDelete ?: return
+        pendingDelete = null
+        scope.launch {
+            NeteaseRepository
+                .deletePlaylist(target.first)
+                .onSuccess {
+                    showOnlineToast(context, "已删除歌单：" + target.second)
+                    mineReloadKey++
+                    if (stack.lastOrNull() is OnlineTarget.PlaylistDetail &&
+                        (stack.last() as OnlineTarget.PlaylistDetail).playlistId == target.first
+                    ) {
+                        stack.removeAt(stack.lastIndex)
+                    }
+                }
+                .onFailure { showOnlineToast(context, "删除失败：" + (it.message ?: "未知错误")) }
+        }
     }
 
     val login: () -> Unit = {
@@ -177,6 +201,7 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
                 onPlay = ::play,
                 onTrackMore = { actionSong = it },
                 onOpen = ::open,
+                onRequestDeletePlaylist = ::confirmDeletePlaylist,
             )
         } else {
             Row(
@@ -228,6 +253,7 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
                 when (tab) {
                     TabMine ->
                         OnlineMineContent(
+                            reloadKey = mineReloadKey,
                             loggedIn = session.loggedIn,
                             nickname = session.profile?.nickname,
                             avatarUrl = session.profile?.avatarUrl,
@@ -240,6 +266,7 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
                                 }
                             },
                             onOpen = ::open,
+                            onRequestDeletePlaylist = ::confirmDeletePlaylist,
                         )
                     TabRecommend -> OnlineRecommendContent(loggedIn = session.loggedIn, onOpen = ::open)
                     TabRadio -> OnlineRadioContent(onOpen = ::open)
@@ -248,6 +275,14 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+
+    pendingDelete?.let { (playlistId, playlistName) ->
+        NeteaseDeletePlaylistDialog(
+            playlistName = playlistName,
+            onDismiss = { pendingDelete = null },
+            onConfirm = ::deletePlaylist,
+        )
     }
 
     actionSong?.let { song ->
@@ -268,6 +303,7 @@ private fun OnlineTargetBody(
     onPlay: (List<NeteaseSong>, Int) -> Unit,
     onTrackMore: (NeteaseSong) -> Unit,
     onOpen: (OnlineTarget) -> Unit,
+    onRequestDeletePlaylist: (Long, String) -> Unit,
 ) {
     when (target) {
         OnlineTarget.LikedSongs ->
@@ -295,6 +331,7 @@ private fun OnlineTargetBody(
                 onPlay = onPlay,
                 onTrackMore = onTrackMore,
                 onOpen = onOpen,
+                onRequestDeletePlaylist = onRequestDeletePlaylist,
             )
         is OnlineTarget.AlbumDetail ->
             OnlineAlbumDetailPage(
@@ -351,7 +388,11 @@ private fun OnlineSubHeader(title: String, onBack: () -> Unit) {
                 )
                 .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
-            OnlineText(text = "‹", size = 24, color = colorResource(R.color.playing_title_text))
+            Image(
+                rememberSmartisanDrawablePainter(R.drawable.standard_icon_back_selector),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
         }
         OnlineText(
             text = title,
@@ -512,7 +553,7 @@ private fun OnlineBannerPager(banners: List<NeteaseBanner>, onOpen: (OnlineTarge
                 NeteaseCover(
                     url = banner.imageUrl,
                     modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 8.dp,
+                    cornerRadius = 0.dp,
                 )
             }
         }
@@ -529,7 +570,7 @@ private fun OnlineBannerPager(banners: List<NeteaseBanner>, onOpen: (OnlineTarge
                         .size(if (active) 6.dp else 5.dp)
                         .background(
                             if (active) Color.White else Color.White.copy(alpha = 0.55f),
-                            CircleShape,
+                            RoundedCornerShape(1.dp),
                         )
                 )
             }
@@ -710,6 +751,7 @@ private fun OnlineRadioContent(onOpen: (OnlineTarget) -> Unit) {
 
 @Composable
 private fun OnlineMineContent(
+    reloadKey: Int,
     loggedIn: Boolean,
     nickname: String?,
     avatarUrl: String?,
@@ -717,6 +759,7 @@ private fun OnlineMineContent(
     onLogin: () -> Unit,
     onLogout: () -> Unit,
     onOpen: (OnlineTarget) -> Unit,
+    onRequestDeletePlaylist: (Long, String) -> Unit,
 ) {
     var playlists by remember { mutableStateOf<List<NeteasePlaylist>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -726,7 +769,7 @@ private fun OnlineMineContent(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    LaunchedEffect(loggedIn) {
+    LaunchedEffect(loggedIn, reloadKey) {
         if (!loggedIn) {
             playlists = null
             return@LaunchedEffect
@@ -751,7 +794,7 @@ private fun OnlineMineContent(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (loggedIn) NeteaseCover(url = avatarUrl, modifier = Modifier.size(56.dp), cornerRadius = 28.dp)
+                if (loggedIn) NeteaseCover(url = avatarUrl, modifier = Modifier.size(48.dp), cornerRadius = 0.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     OnlineText(
@@ -815,6 +858,7 @@ private fun OnlineMineContent(
                         title = playlist.name,
                         subtitle = "歌单 · " + playlist.trackCount.toString() + " 首歌曲",
                         onClick = { onOpen(OnlineTarget.PlaylistDetail(playlist.id, playlist.name)) },
+                        onLongClick = { onRequestDeletePlaylist(playlist.id, playlist.name) },
                     )
                 }
                 if (loggedIn && playlists != null && list.isEmpty()) {
