@@ -5,6 +5,7 @@ import androidx.annotation.PluralsRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
@@ -193,6 +194,7 @@ internal fun LibrarySummaryRow(
     subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     showArrow: Boolean = false,
     primarySizeRes: Int = R.dimen.text_size_medium,
     secondarySizeRes: Int = R.dimen.text_size_small,
@@ -219,7 +221,13 @@ internal fun LibrarySummaryRow(
                     activated = selected,
                 )
             )
-            .clickable(interaction, null, role = Role.Button, onClick = smartisanClick(onClick)),
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onLongClick = onLongClick,
+                onClick = smartisanClick(onClick),
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leadingContent?.invoke(this)

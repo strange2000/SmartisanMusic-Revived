@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -233,11 +231,8 @@ internal fun OnlineCellRow(
         title = title,
         subtitle = subtitle.orEmpty(),
         onClick = onClick,
-        modifier = if (onLongClick != null) {
-            modifier.pointerInput(onLongClick) {
-                detectTapGestures(onLongPress = { onLongClick() })
-            }
-        } else modifier,
+        modifier = modifier,
+        onLongClick = onLongClick,
         leadingContent = {
             Box(
                 Modifier

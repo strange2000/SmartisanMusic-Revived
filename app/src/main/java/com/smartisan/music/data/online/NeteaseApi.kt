@@ -257,7 +257,7 @@ internal object NeteaseApi {
             ),
             albumSize = artist.optInt("albumSize"),
             fansCount = artist.optLong("fansCount"),
-            briefDescription = brief?.optString("briefDesc").orEmpty(),
+            briefDescription = brief?.textOrEmpty("briefDesc").orEmpty(),
         )
     }
 
@@ -275,7 +275,7 @@ internal object NeteaseApi {
         val album = json.optJSONObject("album") ?: return null
         return NeteaseAlbumDetail(
             album = parseAlbum(album),
-            description = album.optString("description"),
+            description = album.textOrEmpty("description"),
             songs = parseSongArray(json.optJSONArray("songs")),
         )
     }
@@ -294,7 +294,7 @@ internal object NeteaseApi {
                         id = item.optLong("id"),
                         name = item.optString("name"),
                         coverUrl = artwork(item.optString("picUrl"), CoverSize),
-                        description = item.optString("desc"),
+                        description = item.textOrEmpty("desc"),
                         programCount = item.optInt("programCount"),
                         djName = item.optJSONObject("dj")?.optString("nickname").orEmpty(),
                     ),
@@ -381,6 +381,10 @@ internal object NeteaseApi {
         )
     }
 
+    /** org.json reports a JSON null as the literal text "null"; those fields are absent text. */
+    private fun JSONObject.textOrEmpty(key: String): String =
+        if (isNull(key)) "" else optString(key)
+
     private fun parsePlaylistArray(array: JSONArray?): List<NeteasePlaylist> {
         if (array == null) return emptyList()
         return buildList {
@@ -400,7 +404,7 @@ internal object NeteaseApi {
         ),
         trackCount = json.optInt("trackCount"),
         creatorName = json.optJSONObject("creator")?.optString("nickname").orEmpty(),
-        description = json.optString("description"),
+        description = json.textOrEmpty("description"),
         playCount = json.optLong("playCount"),
         subscribed = json.optBoolean("subscribed"),
     )
