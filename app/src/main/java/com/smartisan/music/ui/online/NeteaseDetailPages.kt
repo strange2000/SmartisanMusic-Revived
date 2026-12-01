@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -344,11 +345,11 @@ internal fun OnlineArtistDetailPage(
                                         top = dimensionResource(R.dimen.gridview_margin),
                                     )
                                     .size(dimensionResource(R.dimen.gridview_item_ccontainer_height))
+                                    .clip(RoundedCornerShape(OnlineCoverCorner))
                             ) {
                                 NeteaseCover(
                                     url = currentArtist.coverUrl,
                                     modifier = Modifier.fillMaxSize(),
-                                    cornerRadius = 0.dp,
                                 )
                                 Image(
                                     rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),

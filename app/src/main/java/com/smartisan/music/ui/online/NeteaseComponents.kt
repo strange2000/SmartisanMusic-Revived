@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -179,8 +180,12 @@ internal fun OnlineCell(
                 onClick = smartisanClick(onClick),
             )
     ) {
-        Box(Modifier.size(coverSize)) {
-            NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize(), cornerRadius = 0.dp)
+        Box(
+            Modifier
+                .size(coverSize)
+                .clip(RoundedCornerShape(OnlineCoverCorner))
+        ) {
+            NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize())
             Image(
                 rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
                 null,
@@ -238,8 +243,9 @@ internal fun OnlineCellRow(
                 Modifier
                     .padding(start = OnlineTextInset)
                     .size(dimensionResource(R.dimen.listview_item_image_width))
+                    .clip(RoundedCornerShape(OnlineCoverCorner))
             ) {
-                NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize())
                 Image(
                     rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
                     null,
@@ -426,8 +432,9 @@ internal fun OnlineDetailHeader(
                         top = dimensionResource(R.dimen.gridview_margin),
                     )
                     .size(coverSize)
+                    .clip(RoundedCornerShape(OnlineCoverCorner))
             ) {
-                NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize())
                 Image(
                     rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
                     null,
@@ -614,8 +621,8 @@ internal fun OnlinePillTabs(
         modifier
             .fillMaxWidth()
             .background(colorResource(R.color.online_surface))
-            .padding(horizontal = 2.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         labels.forEachIndexed { index, label ->
@@ -626,16 +633,16 @@ internal fun OnlinePillTabs(
             Row(
                 Modifier
                     .weight(1f)
+                    .height(30.dp)
                     .background(
                         if (active) colorResource(R.color.online_pill_selected) else Color.Transparent,
-                        RoundedCornerShape(14.dp),
+                        RoundedCornerShape(6.dp),
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = smartisanClick { onSelected(index) },
-                    )
-                    .padding(vertical = 7.dp),
+                    ),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -646,15 +653,17 @@ internal fun OnlinePillTabs(
                         modifier = Modifier.size(15.dp),
                         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint),
                     )
-                    Spacer(Modifier.width(3.dp))
+                    Spacer(Modifier.width(10.dp))
                 }
                 BasicText(
                     label,
+                    Modifier.padding(bottom = .67.dp),
                     style =
                         TextStyle(
                             color = tint,
-                            fontSize = 12.5.sp,
-                            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                            fontSize = smartisanTextSize(R.dimen.settings_item_tips_text_size),
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.sp,
                             platformStyle = PlatformTextStyle(includeFontPadding = true),
                         ),
                     maxLines = 1,
@@ -728,12 +737,11 @@ internal fun OnlineFeatureCard(
                 Box(
                     Modifier
                         .size(62.dp)
-                        .border(1.5.dp, Color.White, RoundedCornerShape(2.dp))
+                        .border(1.5.dp, Color.White, RoundedCornerShape(OnlineCoverCorner))
                 ) {
                     NeteaseCover(
                         url = url,
                         modifier = Modifier.fillMaxSize(),
-                        cornerRadius = 0.dp,
                     )
                 }
             }
@@ -763,7 +771,6 @@ internal fun OnlineCoverCard(
         NeteaseCover(
             url = coverUrl,
             modifier = Modifier.size(width),
-            cornerRadius = 4.dp,
         )
         Spacer(Modifier.height(7.dp))
         BasicText(

@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.smartisan.music.data.settings.SplashSettingsStore
 import com.smartisan.music.data.settings.ThemeSettingsStore
 import com.smartisan.music.ui.artwork.AlbumArtworkBrowserHost
 import com.smartisan.music.ui.shell.MusicAppShell
@@ -43,6 +44,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val themeSettingsStore = ThemeSettingsStore(this)
+        val splashSettingsStore = SplashSettingsStore(this)
         AppCompatDelegate.setDefaultNightMode(themeSettingsStore.currentMode().appCompatNightMode)
         val splashScreen = installSplashScreen()
         // The platform splash icon is masked into a circle below Android 12, which crops the
@@ -79,7 +81,11 @@ class MainActivity : AppCompatActivity() {
                         splashVisible = false
                     }
                     if (splashVisible) {
-                        StartupSplash()
+                        StartupSplash(
+                            style = splashSettingsStore.currentStyle(),
+                            customUri =
+                                splashSettingsStore.customImagePath()?.let { Uri.fromFile(java.io.File(it)) },
+                        )
                     }
                 }
             }

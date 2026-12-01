@@ -6,17 +6,19 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.RequiresApi
 
+// enabledByDefault must mirror the manifest android:enabled flags, otherwise a fresh install
+// (where component state is still DEFAULT) reports a different icon than the launcher shows.
 internal enum class AppIcon(
     internal val aliasClassName: String,
     internal val enabledByDefault: Boolean,
 ) {
     Original(
         aliasClassName = "com.smartisan.music.launcher.OriginalIconAlias",
-        enabledByDefault = false,
+        enabledByDefault = true,
     ),
     Modern(
         aliasClassName = "com.smartisan.music.launcher.ModernIconAlias",
-        enabledByDefault = true,
+        enabledByDefault = false,
     ),
 }
 

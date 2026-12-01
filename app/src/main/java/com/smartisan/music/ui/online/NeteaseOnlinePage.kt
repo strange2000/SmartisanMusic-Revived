@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,8 @@ import com.smartisan.music.data.online.OnlineNeteaseMediaIdPrefix
 import com.smartisan.music.data.online.toOnlineMediaItems
 import com.smartisan.music.playback.LocalPlaybackBrowser
 import com.smartisan.music.playback.replaceQueueAndPlay
+import com.smartisan.music.ui.components.SmartisanTitleBar
+import com.smartisan.music.ui.components.SmartisanTitleBarAction
 import com.smartisan.music.ui.components.rememberSmartisanDrawablePainter
 import com.smartisan.music.ui.components.smartisanClick
 import com.smartisan.music.ui.components.smartisanPainterBackground
@@ -189,11 +192,43 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
     }
 
     Column(modifier.fillMaxSize().libraryTexture()) {
+        val resources = LocalResources.current
+        val titleText =
+            when {
+                searchOpen -> resources.getString(R.string.tab_local_search)
+                stack.isNotEmpty() -> onlineTargetTitle(stack.last())
+                else -> resources.getString(R.string.netease_title)
+            }
+        SmartisanTitleBar(
+            title = titleText,
+            navigationIcon =
+                if (searchOpen || stack.isNotEmpty()) {
+                    SmartisanTitleBarAction(
+                        iconRes = R.drawable.standard_icon_back_selector,
+                        contentDescription = resources.getString(R.string.back),
+                        onClick = {
+                            if (searchOpen) {
+                                searchOpen = false
+                            } else if (stack.isNotEmpty()) {
+                                stack.removeAt(stack.lastIndex)
+                            }
+                        },
+                    )
+                } else {
+                    null
+                },
+            action =
+                if (!searchOpen && stack.isEmpty()) {
+                    SmartisanTitleBarAction(
+                        iconRes = R.drawable.search_btn_selector,
+                        contentDescription = resources.getString(R.string.tab_local_search),
+                        onClick = { searchOpen = true },
+                    )
+                } else {
+                    null
+                },
+        )
         if (stack.isNotEmpty()) {
-            OnlineSubHeader(
-                title = onlineTargetTitle(stack.last()),
-                onBack = { stack.removeAt(stack.lastIndex) },
-            )
             OnlineTargetBody(
                 target = stack.last(),
                 likedIds = likedIds,
@@ -204,41 +239,22 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
                 onRequestDeletePlaylist = ::confirmDeletePlaylist,
             )
         } else {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(colorResource(R.color.online_surface)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OnlinePillTabs(
-                    labels = OnlineTabLabels,
-                    icons =
-                        listOf(
-                            R.drawable.net_icon_my_music,
-                            R.drawable.net_icon_recommend,
-                            R.drawable.net_icon_radio,
-                            R.drawable.net_icon_collection,
-                            R.drawable.net_icon_artist,
-                        ),
-                    selected = tab,
-                    onSelected = {
-                        tab = it
-                        searchOpen = false
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                Image(
-                    rememberSmartisanDrawablePainter(R.drawable.search_bar_left_icon),
-                    null,
-                    Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = smartisanClick { searchOpen = !searchOpen },
-                        )
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                )
-            }
+            OnlinePillTabs(
+                labels = OnlineTabLabels,
+                icons =
+                    listOf(
+                        R.drawable.net_icon_my_music,
+                        R.drawable.net_icon_recommend,
+                        R.drawable.net_icon_radio,
+                        R.drawable.net_icon_collection,
+                        R.drawable.net_icon_artist,
+                    ),
+                selected = tab,
+                onSelected = {
+                    tab = it
+                    searchOpen = false
+                },
+            )
             LibraryDivider()
 
             if (searchOpen) {
@@ -367,44 +383,6 @@ private suspend fun Result<Set<Long>>.thenLoadLikedSongs(): Result<List<NeteaseS
     val ids = getOrElse { return Result.failure(it) }.toList()
     if (ids.isEmpty()) return Result.success(emptyList())
     return NeteaseRepository.songDetail(ids)
-}
-
-@Composable
-private fun OnlineSubHeader(title: String, onBack: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(colorResource(R.color.online_surface))
-            .height(44.dp)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = smartisanClick(onBack),
-                )
-                .padding(horizontal = 10.dp, vertical = 8.dp)
-        ) {
-            Image(
-                rememberSmartisanDrawablePainter(R.drawable.standard_icon_back_selector),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        OnlineText(
-            text = title,
-            size = 17,
-            weight = FontWeight.Medium,
-            color = colorResource(R.color.text_emphasis),
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(12.dp))
-    }
-    LibraryDivider()
 }
 
 private fun weekdayLabel(): String {
@@ -553,7 +531,7 @@ private fun OnlineBannerPager(banners: List<NeteaseBanner>, onOpen: (OnlineTarge
                 NeteaseCover(
                     url = banner.imageUrl,
                     modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 0.dp,
+                    cornerRadius = 8.dp,
                 )
             }
         }
@@ -794,7 +772,7 @@ private fun OnlineMineContent(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (loggedIn) NeteaseCover(url = avatarUrl, modifier = Modifier.size(48.dp), cornerRadius = 0.dp)
+                if (loggedIn) NeteaseCover(url = avatarUrl, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     OnlineText(

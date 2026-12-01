@@ -1222,6 +1222,7 @@ private val DestinationsWithOwnedTitleBar =
         MusicDestination.Genre,
         MusicDestination.LovedSongs,
         MusicDestination.Folder,
+        MusicDestination.Online,
     )
 
 private fun List<MediaItem>.withRatingOverrides(

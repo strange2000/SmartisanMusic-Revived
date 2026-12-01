@@ -38,6 +38,7 @@ import com.smartisan.music.R
 import com.smartisan.music.data.online.NeteasePlaylist
 import com.smartisan.music.data.online.NeteaseRepository
 import com.smartisan.music.data.online.NeteaseSong
+import com.smartisan.music.ui.components.SmartisanDeleteConfirmation
 import com.smartisan.music.ui.components.SmartisanModal
 import com.smartisan.music.ui.components.smartisanClick
 import kotlinx.coroutines.launch
@@ -222,7 +223,6 @@ internal fun NeteasePlaylistPickerDialog(
                                 NeteaseCover(
                                     url = playlist.coverUrl,
                                     modifier = Modifier.size(40.dp),
-                                    cornerRadius = 4.dp,
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
@@ -248,57 +248,11 @@ internal fun NeteaseDeletePlaylistDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    SmartisanModal(onDismiss = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(colorResource(R.color.surface_card))
-                .padding(18.dp)
-        ) {
-            OnlineText(text = "删除歌单", size = 16, weight = FontWeight.Medium)
-            Spacer(Modifier.height(12.dp))
-            OnlineText(
-                text = "确定删除「" + playlistName + "」吗？此操作不可撤销。",
-                size = 14,
-                color = colorResource(R.color.text_tertiary),
-                maxLines = 3,
-            )
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = smartisanClick(onDismiss),
-                        )
-                        .padding(vertical = 11.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    OnlineText(text = "取消", size = 14, color = colorResource(R.color.text_tertiary))
-                }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(colorResource(R.color.highlight_red))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = smartisanClick(onConfirm),
-                        )
-                        .padding(vertical = 11.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    OnlineText(text = "删除", size = 14, color = androidx.compose.ui.graphics.Color.White)
-                }
-            }
-        }
-    }
+    SmartisanDeleteConfirmation(
+        title = "删除歌单「" + playlistName + "」？",
+        onDismiss = onDismiss,
+        onConfirm = onConfirm,
+    )
 }
 
 @Composable

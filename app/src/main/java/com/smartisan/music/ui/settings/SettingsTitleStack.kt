@@ -47,6 +47,7 @@ internal fun SettingsTitleStack(
                             SettingsSecondaryPage.Navigation -> R.string.bottom_tab_visibility
                             SettingsSecondaryPage.Theme -> R.string.theme_settings
                             SettingsSecondaryPage.AppIcon -> R.string.app_icon
+                            SettingsSecondaryPage.Splash -> R.string.splash_settings
                         }
                     ),
                     navigationIcon =

@@ -86,11 +86,14 @@ internal object NeteaseCoverCache {
     private fun syncLocked(url: String): Boolean = synchronized(failedUrls) { url in failedUrls }
 }
 
+/** 在线内容封面统一圆角（与歌曲页浅红按钮的 6dp 圆角保持一致）。 */
+internal val OnlineCoverCorner = 6.dp
+
 @Composable
 internal fun NeteaseCover(
     url: String?,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 4.dp,
+    cornerRadius: Dp = OnlineCoverCorner,
 ) {
     val image by
         produceState<ImageBitmap?>(initialValue = null, key1 = url) {

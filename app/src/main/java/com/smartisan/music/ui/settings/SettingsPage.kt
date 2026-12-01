@@ -3,6 +3,8 @@ package com.smartisan.music.ui.settings
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -11,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import com.smartisan.music.R
 import com.smartisan.music.data.settings.*
+import com.smartisan.music.launcher.AppIcon
 import com.smartisan.music.launcher.AppIconManager
 import com.smartisan.music.ui.shell.PageStackTransition
 
@@ -38,6 +41,19 @@ internal fun SettingsPage(
     val context = LocalContext.current
     val appIconManager = remember(context) { AppIconManager(context) }
     var appIcon by remember(appIconManager) { mutableStateOf(appIconManager.currentIcon()) }
+    val splashStore = remember(context) { SplashSettingsStore(context) }
+    var splashStyle by remember(splashStore) { mutableStateOf(splashStore.currentStyle()) }
+    var customSplashConfigured by remember(splashStore) {
+        mutableStateOf(splashStore.hasCustomImage())
+    }
+    val pickSplashImage =
+        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null && splashStore.importCustomImage(uri)) {
+                customSplashConfigured = true
+                splashStore.setStyle(SplashStyle.Custom)
+                splashStyle = SplashStyle.Custom
+            }
+        }
     var editingArtistSeparators by remember { mutableStateOf(false) }
     var artistSeparatorsInitialValues by remember { mutableStateOf(emptySet<String>()) }
     val latestOnArtistSeparatorsChange by rememberUpdatedState(onArtistSeparatorsChange)
@@ -61,6 +77,7 @@ internal fun SettingsPage(
                 navigationSettings = navigationSettings,
                 themeMode = themeMode,
                 appIcon = appIcon,
+                splashStyle = splashStyle,
                 onClose = onClose,
                 onScratchEnabledChange = onScratchEnabledChange,
                 onHidePlayerAxisEnabledChange = onHidePlayerAxisEnabledChange,
@@ -77,6 +94,9 @@ internal fun SettingsPage(
                 },
                 onAppIconClick = {
                     onSecondaryPageChange(SettingsSecondaryPage.AppIcon)
+                },
+                onSplashClick = {
+                    onSecondaryPageChange(SettingsSecondaryPage.Splash)
                 },
                 onThemeClick = {
                     onSecondaryPageChange(SettingsSecondaryPage.Theme)
@@ -130,6 +150,13 @@ internal fun SettingsPage(
                                 .setIcon(selectedIcon)
                                 .onSuccess { appliedIcon ->
                                     appIcon = appliedIcon
+                                    splashStore.setStyle(
+                                        when (appliedIcon) {
+                                            AppIcon.Original -> SplashStyle.Classic
+                                            AppIcon.Modern -> SplashStyle.Vinyl
+                                        }
+                                    )
+                                    splashStyle = splashStore.currentStyle()
                                 }
                                 .onFailure { error ->
                                     Log.e(
@@ -144,6 +171,23 @@ internal fun SettingsPage(
                                         )
                                         .show()
                                 }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                SettingsSecondaryPage.Splash ->
+                    SplashSettingsPage(
+                        active = active,
+                        selectedStyle = splashStyle,
+                        customConfigured = customSplashConfigured,
+                        onClose = {
+                            onSecondaryPageChange(null)
+                        },
+                        onStyleSelected = { selected ->
+                            splashStore.setStyle(selected)
+                            splashStyle = selected
+                        },
+                        onCustomImagePicked = {
+                            pickSplashImage.launch("image/*")
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -168,4 +212,5 @@ internal enum class SettingsSecondaryPage {
     Navigation,
     Theme,
     AppIcon,
+    Splash,
 }
