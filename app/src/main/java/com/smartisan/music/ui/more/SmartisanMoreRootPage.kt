@@ -312,8 +312,9 @@ private fun MoreSettingsFab(onClick: () -> Unit, modifier: Modifier = Modifier) 
     val domeBottom = if (dark) Color(0xFF2C2F35) else Color(0xFFE7E8EB)
     val pressedTop = if (dark) Color(0xFF454A52) else Color(0xFFF4F5F7)
     val pressedBottom = if (dark) Color(0xFF272A2F) else Color(0xFFDDDEE1)
-    val rim = if (dark) Color(0x24FFFFFF) else Color(0x1A000000)
-    val gloss = if (dark) Color(0x33FFFFFF) else Color(0xB3FFFFFF)
+    val rimTop = if (dark) Color(0x3DFFFFFF) else Color(0xE6FFFFFF)
+    val rimBottom = if (dark) Color(0x66000000) else Color(0x1F000000)
+    val gloss = if (dark) Color(0x40FFFFFF) else Color(0xCCFFFFFF)
     val innerShade = if (dark) Color(0x40000000) else Color(0x12000000)
 
     Box(
@@ -340,7 +341,7 @@ private fun MoreSettingsFab(onClick: () -> Unit, modifier: Modifier = Modifier) 
                 drawCircle(
                     brush =
                         Brush.radialGradient(
-                            colors = listOf(Color(0x20000000), Color(0x00000000)),
+                            colors = listOf(Color(0x26000000), Color(0x00000000)),
                             center = shadowCenter,
                             radius = radius * 1.12f,
                         ),
@@ -379,7 +380,12 @@ private fun MoreSettingsFab(onClick: () -> Unit, modifier: Modifier = Modifier) 
                 size = arcSize,
                 style = Stroke(width = stroke * 1.3f, cap = StrokeCap.Round),
             )
-            drawCircle(color = rim, radius = radius - stroke / 2f, style = Stroke(width = stroke))
+            // Rim: lit above, shaded below - a real bevel instead of a uniform outline.
+            drawCircle(
+                brush = Brush.verticalGradient(listOf(rimTop, rimBottom)),
+                radius = radius - stroke / 2f,
+                style = Stroke(width = stroke),
+            )
         }
         Image(
             painter =
