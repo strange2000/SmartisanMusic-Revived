@@ -4,12 +4,14 @@ import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,10 +21,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -52,9 +60,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.smartisan.music.R
-import com.smartisan.music.ui.components.collectSmartisanPressedAsState
 import com.smartisan.music.ui.components.SmartisanTitleBar
 import com.smartisan.music.ui.components.SmartisanTitleBarAction
+import com.smartisan.music.ui.components.collectSmartisanPressedAsState
 import com.smartisan.music.ui.components.rememberSmartisanDrawablePainter
 import com.smartisan.music.ui.components.smartisanClick
 import com.smartisan.music.ui.components.smartisanPainterBackground
@@ -288,31 +296,31 @@ internal fun MoreTitleBar(onSearchClick: () -> Unit) {
 /**
  * 底部居中的圆形设置按钮。
  *
- * 这里刻意不用 Material 的投影：深色主题下 6dp 阴影糊成一圈黑晕，和上方 group_list_item_bg_mid
- * 的列表行完全不是一个语言。改成锤子式的做法——卡片底色 + 一条发丝描边（与 listview_dividerHeight
- * 同一档粗细），按下时底色抬一档，靠色阶而不是阴影分层。
+ * 拟物：一枚受光自上而下的浅色圆钮——radial 渐变做出穹顶，顶部一圈高光弧、底部一圈内阴影，
+ * 外圈一道发丝边，落地时脚下有一层很淡的投影（按下时收起来）。刻意不用 Material 的
+ * shadow：它没有方向，深色主题下会糊成一圈黑晕，和上方列表行不是一个语言。
  */
 @Composable
 private fun MoreSettingsFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectSmartisanPressedAsState()
-    val size = 56.dp
+    val dark = isSystemInDarkTheme()
+    val diameter = 44.dp
+    val iconSize = 28.dp
+
+    val domeTop = if (dark) Color(0xFF4E535C) else Color(0xFFFFFFFF)
+    val domeBottom = if (dark) Color(0xFF2C2F35) else Color(0xFFE7E8EB)
+    val pressedTop = if (dark) Color(0xFF454A52) else Color(0xFFF4F5F7)
+    val pressedBottom = if (dark) Color(0xFF272A2F) else Color(0xFFDDDEE1)
+    val rim = if (dark) Color(0x24FFFFFF) else Color(0x1A000000)
+    val gloss = if (dark) Color(0x33FFFFFF) else Color(0xB3FFFFFF)
+    val innerShade = if (dark) Color(0x40000000) else Color(0x12000000)
+
     Box(
         modifier =
             modifier
                 .padding(bottom = 14.dp)
-                .size(size)
-                .clip(CircleShape)
-                .background(
-                    colorResource(
-                        if (pressed) R.color.surface_raised else R.color.surface_card
-                    )
-                )
-                .border(
-                    width = dimensionResource(R.dimen.listview_dividerHeight),
-                    color = colorResource(R.color.input_border),
-                    shape = CircleShape,
-                )
+                .size(diameter + 8.dp)
                 .clickable(
                     interactionSource = interactions,
                     indication = null,
@@ -321,6 +329,58 @@ private fun MoreSettingsFab(onClick: () -> Unit, modifier: Modifier = Modifier) 
                 ),
         contentAlignment = Alignment.Center,
     ) {
+        Canvas(modifier = Modifier.size(diameter)) {
+            val radius = size.minDimension / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val stroke = 1.dp.toPx()
+
+            // Ground shadow: a soft pool under the disc, gone while pressed.
+            if (!pressed) {
+                val shadowCenter = center + Offset(0f, radius * 0.22f)
+                drawCircle(
+                    brush =
+                        Brush.radialGradient(
+                            colors = listOf(Color(0x20000000), Color(0x00000000)),
+                            center = shadowCenter,
+                            radius = radius * 1.12f,
+                        ),
+                    radius = radius * 1.12f,
+                    center = shadowCenter,
+                )
+            }
+
+            drawCircle(
+                brush =
+                    Brush.radialGradient(
+                        colors = listOf(if (pressed) pressedTop else domeTop, if (pressed) pressedBottom else domeBottom),
+                        center = Offset(size.width * 0.38f, size.height * 0.28f),
+                        radius = radius * 1.55f,
+                    ),
+                radius = radius,
+            )
+
+            val arcInset = stroke * 1.2f
+            val arcSize = Size(size.width - arcInset * 2f, size.height - arcInset * 2f)
+            drawArc(
+                color = gloss,
+                startAngle = 198f,
+                sweepAngle = 144f,
+                useCenter = false,
+                topLeft = Offset(arcInset, arcInset),
+                size = arcSize,
+                style = Stroke(width = stroke * 1.1f, cap = StrokeCap.Round),
+            )
+            drawArc(
+                color = innerShade,
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(arcInset, arcInset),
+                size = arcSize,
+                style = Stroke(width = stroke * 1.3f, cap = StrokeCap.Round),
+            )
+            drawCircle(color = rim, radius = radius - stroke / 2f, style = Stroke(width = stroke))
+        }
         Image(
             painter =
                 rememberSmartisanDrawablePainter(
@@ -328,8 +388,7 @@ private fun MoreSettingsFab(onClick: () -> Unit, modifier: Modifier = Modifier) 
                     pressed = pressed,
                 ),
             contentDescription = stringResource(R.string.setting),
-            modifier = Modifier.size(26.dp),
+            modifier = Modifier.size(iconSize),
         )
     }
 }
-

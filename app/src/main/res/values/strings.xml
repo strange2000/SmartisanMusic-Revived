@@ -84,7 +84,7 @@
     <string name="app_icon">应用图标</string>
     <string name="app_icon_and_splash">图标与启动页</string>
     <string name="app_icon_choose">选择桌面图标</string>
-    <string name="app_icon_original">原版图标</string>
+    <string name="app_icon_original">锤子音乐图标</string>
     <string name="app_icon_original_summary">锤子音乐原版拟物化图标</string>
     <string name="app_icon_modern">真我黑胶图标</string>
     <string name="app_icon_modern_summary">更适合现代 Android 的自适应图标</string>
@@ -93,11 +93,11 @@
     <string name="app_icon_option_description">%1$s，%2$s</string>
     <string name="splash_settings">启动页</string>
     <string name="splash_choose">选择启动页</string>
-    <string name="splash_classic">原版唱片</string>
+    <string name="splash_classic">锤子唱片</string>
     <string name="splash_classic_summary">唱片机图标</string>
     <string name="splash_vinyl">真我黑胶</string>
     <string name="splash_vinyl_summary">黄底黑胶唱片</string>
-    <string name="splash_anime">动漫图片</string>
+    <string name="splash_anime">星有野</string>
     <string name="splash_anime_summary">内置插画启动图</string>
     <string name="splash_custom">自定义图片</string>
     <string name="splash_custom_summary">从相册选择，自动裁切适配屏幕</string>
