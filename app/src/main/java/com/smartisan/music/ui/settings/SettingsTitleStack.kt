@@ -46,8 +46,7 @@ internal fun SettingsTitleStack(
                             SettingsSecondaryPage.AudioFx -> R.string.audio_fx
                             SettingsSecondaryPage.Navigation -> R.string.bottom_tab_visibility
                             SettingsSecondaryPage.Theme -> R.string.theme_settings
-                            SettingsSecondaryPage.AppIcon -> R.string.app_icon
-                            SettingsSecondaryPage.Splash -> R.string.splash_settings
+                            SettingsSecondaryPage.AppIconAndSplash -> R.string.app_icon_and_splash
                         }
                     ),
                     navigationIcon =

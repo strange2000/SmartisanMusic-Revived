@@ -92,11 +92,8 @@ internal fun SettingsPage(
                 onNavigationClick = {
                     onSecondaryPageChange(SettingsSecondaryPage.Navigation)
                 },
-                onAppIconClick = {
-                    onSecondaryPageChange(SettingsSecondaryPage.AppIcon)
-                },
-                onSplashClick = {
-                    onSecondaryPageChange(SettingsSecondaryPage.Splash)
+                onIconAndSplashClick = {
+                    onSecondaryPageChange(SettingsSecondaryPage.AppIconAndSplash)
                 },
                 onThemeClick = {
                     onSecondaryPageChange(SettingsSecondaryPage.Theme)
@@ -138,16 +135,15 @@ internal fun SettingsPage(
                         onThemeModeChange = onThemeModeChange,
                         modifier = Modifier.fillMaxSize(),
                     )
-                SettingsSecondaryPage.AppIcon ->
-                    AppIconSettingsPage(
+                SettingsSecondaryPage.AppIconAndSplash ->
+                    AppIconAndSplashSettingsPage(
                         active = active,
                         selectedIcon = appIcon,
-                        onClose = {
-                            onSecondaryPageChange(null)
-                        },
+                        selectedStyle = splashStyle,
+                        customConfigured = customSplashConfigured,
+                        onClose = { onSecondaryPageChange(null) },
                         onIconSelected = { selectedIcon ->
-                            appIconManager
-                                .setIcon(selectedIcon)
+                            appIconManager.setIcon(selectedIcon)
                                 .onSuccess { appliedIcon ->
                                     appIcon = appliedIcon
                                     splashStore.setStyle(
@@ -159,36 +155,15 @@ internal fun SettingsPage(
                                     splashStyle = splashStore.currentStyle()
                                 }
                                 .onFailure { error ->
-                                    Log.e(
-                                        "AppIconSettings",
-                                        "Failed to change launcher icon",
-                                        error,
-                                    )
-                                    Toast.makeText(
-                                            context,
-                                            R.string.app_icon_change_failed,
-                                            Toast.LENGTH_SHORT,
-                                        )
-                                        .show()
+                                    Log.e("AppIconSettings", "Failed to change launcher icon", error)
+                                    Toast.makeText(context, R.string.app_icon_change_failed, Toast.LENGTH_SHORT).show()
                                 }
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                SettingsSecondaryPage.Splash ->
-                    SplashSettingsPage(
-                        active = active,
-                        selectedStyle = splashStyle,
-                        customConfigured = customSplashConfigured,
-                        onClose = {
-                            onSecondaryPageChange(null)
                         },
                         onStyleSelected = { selected ->
                             splashStore.setStyle(selected)
                             splashStyle = selected
                         },
-                        onCustomImagePicked = {
-                            pickSplashImage.launch("image/*")
-                        },
+                        onCustomImagePicked = { pickSplashImage.launch("image/*") },
                         modifier = Modifier.fillMaxSize(),
                     )
             }
@@ -211,6 +186,5 @@ internal enum class SettingsSecondaryPage {
     AudioFx,
     Navigation,
     Theme,
-    AppIcon,
-    Splash,
+    AppIconAndSplash,
 }

@@ -653,7 +653,7 @@ internal fun OnlinePillTabs(
                         modifier = Modifier.size(15.dp),
                         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint),
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(4.dp))
                 }
                 BasicText(
                     label,

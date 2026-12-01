@@ -82,6 +82,7 @@
     <string name="theme_mode_light">浅色模式</string>
     <string name="theme_mode_dark">深色模式</string>
     <string name="app_icon">应用图标</string>
+    <string name="app_icon_and_splash">图标与启动页</string>
     <string name="app_icon_choose">选择桌面图标</string>
     <string name="app_icon_original">原版图标</string>
     <string name="app_icon_original_summary">锤子音乐原版拟物化图标</string>

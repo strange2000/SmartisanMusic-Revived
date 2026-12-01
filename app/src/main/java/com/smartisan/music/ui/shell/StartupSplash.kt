@@ -39,7 +39,14 @@ internal fun StartupSplash(
 ) {
     when (style) {
         SplashStyle.Classic ->
-            CenteredIconBox(modifier, iconRes = R.mipmap.ic_launcher, iconSize = ClassicIconSize)
+            FullBleedBox(modifier, backgroundColor = Color.White) {
+                Image(
+                    painter = painterResource(R.mipmap.ic_launcher),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
         SplashStyle.Vinyl ->
             FullBleedBox(modifier, backgroundColor = VinylBackground) {
@@ -76,24 +83,16 @@ internal fun StartupSplash(
                     )
                 }
             } else {
-                CenteredIconBox(modifier, iconRes = R.mipmap.ic_launcher, iconSize = ClassicIconSize)
+                FullBleedBox(modifier, backgroundColor = Color.White) {
+                    Image(
+                        painter = painterResource(R.mipmap.ic_launcher),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun CenteredIconBox(
-    modifier: Modifier,
-    iconRes: Int,
-    iconSize: Dp,
-) {
-    Box(modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            modifier = Modifier.size(iconSize),
-        )
     }
 }
 
@@ -132,6 +131,6 @@ private fun loadStartupBitmap(context: Context, uri: Uri): Bitmap? =
         }
     }.getOrNull()
 
-private val ClassicIconSize = 92.dp
 private val VinylIconSize = 260.dp
 private val VinylBackground = Color(0xFFFFC100)
+

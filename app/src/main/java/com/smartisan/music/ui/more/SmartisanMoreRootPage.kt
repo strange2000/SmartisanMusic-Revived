@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -32,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -103,39 +106,47 @@ internal fun SmartisanMoreRootPage(
         return
     }
 
-    Column(modifier = modifier.fillMaxSize().background(colorResource(R.color.page_background))) {
-        MoreTitleBar(onSettingsClick, onSearchClick)
-        LazyColumn(
-            state = listState,
-            modifier =
-                Modifier.fillMaxWidth()
-                    .weight(1f)
-                    .smartisanPainterBackground(
-                        painter = rememberSmartisanDrawablePainter(R.drawable.account_background)
-                    ),
-        ) {
-            itemsIndexed(destinations, key = { _, destination -> destination.route }) {
-                index,
-                destination ->
-                SmartisanMoreDestinationRow(
-                    destination = destination,
-                    onClick = { onDestinationSelected(destination) },
-                    modifier =
-                        Modifier.graphicsLayer {
-                            // list_anim_layout.xml: 20% stagger; fade_in.xml uses the
-                            // platform AccelerateInterpolator's default quadratic curve.
-                            val fraction =
-                                if (entranceFinished) {
-                                    1f
-                                } else {
-                                    ((entrance.value - index * staggerMillis) / fadeDuration)
-                                        .coerceIn(0f, 1f)
-                                }
-                            alpha = fraction * fraction
-                        },
-                )
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(colorResource(R.color.page_background))
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            MoreTitleBar(onSearchClick = onSearchClick)
+            LazyColumn(
+                state = listState,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .weight(1f)
+                        .smartisanPainterBackground(
+                            painter = rememberSmartisanDrawablePainter(R.drawable.account_background)
+                        ),
+            ) {
+                itemsIndexed(destinations, key = { _, destination -> destination.route }) {
+                    index,
+                    destination ->
+                    SmartisanMoreDestinationRow(
+                        destination = destination,
+                        onClick = { onDestinationSelected(destination) },
+                        modifier =
+                            Modifier.graphicsLayer {
+                                // list_anim_layout.xml: 20% stagger; fade_in.xml uses the
+                                // platform AccelerateInterpolator's default quadratic curve.
+                                val fraction =
+                                    if (entranceFinished) {
+                                        1f
+                                    } else {
+                                        ((entrance.value - index * staggerMillis) / fadeDuration)
+                                            .coerceIn(0f, 1f)
+                                    }
+                                alpha = fraction * fraction
+                            },
+                    )
+                }
             }
         }
+        MoreSettingsFab(onClick = onSettingsClick, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -262,15 +273,9 @@ private fun SmartisanMoreRootPagePreview() {
 }
 
 @Composable
-internal fun MoreTitleBar(onSettingsClick: () -> Unit, onSearchClick: () -> Unit) {
+internal fun MoreTitleBar(onSearchClick: () -> Unit) {
     SmartisanTitleBar(
         title = stringResource(R.string.tab_more),
-        navigationIcon =
-            SmartisanTitleBarAction(
-                iconRes = R.drawable.standard_icon_settings_selector,
-                contentDescription = stringResource(R.string.setting),
-                onClick = onSettingsClick,
-            ),
         action =
             SmartisanTitleBarAction(
                 iconRes = R.drawable.search_btn_selector,
@@ -279,3 +284,38 @@ internal fun MoreTitleBar(onSettingsClick: () -> Unit, onSearchClick: () -> Unit
             ),
     )
 }
+
+/** 底部居中的圆形设置按钮：白底、细边、轻微投影，按压时灰显，沿用锤子设置图标。 */
+@Composable
+private fun MoreSettingsFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectSmartisanPressedAsState()
+    val size = dimensionResource(R.dimen.list_item_min_height)
+    Box(
+        modifier =
+            modifier
+                .padding(bottom = 12.dp)
+                .size(size)
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(colorResource(R.color.surface_card))
+                .clickable(
+                    interactionSource = interactions,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = smartisanClick(onClick),
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter =
+                rememberSmartisanDrawablePainter(
+                    R.drawable.standard_icon_settings_selector,
+                    pressed = pressed,
+                ),
+            contentDescription = stringResource(R.string.setting),
+            modifier = Modifier.size(size * 0.56f),
+        )
+    }
+}
+

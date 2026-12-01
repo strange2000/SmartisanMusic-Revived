@@ -91,12 +91,7 @@ internal fun AppIconSettingsPage(
     }
 }
 
-internal fun AppIcon.labelRes(): Int {
-    return when (this) {
-        AppIcon.Original -> R.string.app_icon_original
-        AppIcon.Modern -> R.string.app_icon_modern
-    }
-}
+
 
 private fun AppIcon.summaryRes(): Int {
     return when (this) {
