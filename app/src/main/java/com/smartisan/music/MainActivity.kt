@@ -15,22 +15,25 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.lifecycleScope
 import com.smartisan.music.data.settings.ThemeSettingsStore
 import com.smartisan.music.ui.artwork.AlbumArtworkBrowserHost
 import com.smartisan.music.ui.shell.MusicAppShell
+import com.smartisan.music.ui.shell.StartupSplash
 import com.smartisan.music.ui.theme.MusicTheme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     private var playbackLaunchRequest by mutableIntStateOf(0)
@@ -42,14 +45,11 @@ class MainActivity : AppCompatActivity() {
         val themeSettingsStore = ThemeSettingsStore(this)
         AppCompatDelegate.setDefaultNightMode(themeSettingsStore.currentMode().appCompatNightMode)
         val splashScreen = installSplashScreen()
-        // Android SplashScreen guidance checked 2026-08-25: the per-frame predicate only reads
-        // memory state.
-        splashScreen.setKeepOnScreenCondition { !startupContentReady }
+        // The platform splash icon is masked into a circle below Android 12, which crops the
+        // square launcher artwork, so the platform splash only paints the background and
+        // StartupSplash draws the unmodified icon itself.
+        splashScreen.setKeepOnScreenCondition { false }
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch {
-            delay(StartupSplashTimeoutMillis)
-            startupContentReady = true
-        }
         consumeLaunchIntent(intent)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -58,19 +58,29 @@ class MainActivity : AppCompatActivity() {
         setContent {
             MusicTheme(dynamicColor = false) {
                 RequestAudioPermissionOnLaunch()
-                AlbumArtworkBrowserHost {
-                    MusicAppShell(
-                        playbackLaunchRequest = playbackLaunchRequest,
-                        externalAudioLaunchRequest = externalAudioLaunchRequest,
-                        onExternalAudioLaunchConsumed = ::clearExternalAudioLaunchRequest,
-                        onStartupReady = {
-                            startupContentReady = true
-                        },
-                        onThemeModeChange = { mode ->
-                            themeSettingsStore.setMode(mode)
-                            AppCompatDelegate.setDefaultNightMode(mode.appCompatNightMode)
-                        },
-                    )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AlbumArtworkBrowserHost {
+                        MusicAppShell(
+                            playbackLaunchRequest = playbackLaunchRequest,
+                            externalAudioLaunchRequest = externalAudioLaunchRequest,
+                            onExternalAudioLaunchConsumed = ::clearExternalAudioLaunchRequest,
+                            onStartupReady = {
+                                startupContentReady = true
+                            },
+                            onThemeModeChange = { mode ->
+                                themeSettingsStore.setMode(mode)
+                                AppCompatDelegate.setDefaultNightMode(mode.appCompatNightMode)
+                            },
+                        )
+                    }
+                    var splashVisible by remember { mutableStateOf(true) }
+                    LaunchedEffect(Unit) {
+                        delay(StartupSplashMinMillis)
+                        splashVisible = false
+                    }
+                    if (splashVisible) {
+                        StartupSplash()
+                    }
                 }
             }
         }
@@ -152,7 +162,7 @@ class MainActivity : AppCompatActivity() {
             "com.smartisan.music.extra.EXTERNAL_AUDIO_CONSUMED"
         private const val ContentScheme = "content"
         private const val FileScheme = "file"
-        private const val StartupSplashTimeoutMillis = 2_500L
+        private const val StartupSplashMinMillis = 700L
 
         fun createOpenPlaybackIntent(context: Context): Intent {
             return Intent(context, MainActivity::class.java).apply {
