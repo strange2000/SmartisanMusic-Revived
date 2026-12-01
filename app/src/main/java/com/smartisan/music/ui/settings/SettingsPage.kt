@@ -141,6 +141,8 @@ internal fun SettingsPage(
                         selectedIcon = appIcon,
                         selectedStyle = splashStyle,
                         customConfigured = customSplashConfigured,
+                        customImagePath =
+                            if (customSplashConfigured) splashStore.customImagePath() else null,
                         onClose = { onSecondaryPageChange(null) },
                         onIconSelected = { selectedIcon ->
                             appIconManager.setIcon(selectedIcon)

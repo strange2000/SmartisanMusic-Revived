@@ -17,8 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.smartisan.music.R
 import com.smartisan.music.data.settings.SplashStyle
@@ -38,15 +38,7 @@ internal fun StartupSplash(
     modifier: Modifier = Modifier,
 ) {
     when (style) {
-        SplashStyle.Classic ->
-            FullBleedBox(modifier, backgroundColor = Color.White) {
-                Image(
-                    painter = painterResource(R.mipmap.ic_launcher),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+        SplashStyle.Classic -> ClassicArtSplash(modifier)
 
         SplashStyle.Vinyl ->
             FullBleedBox(modifier, backgroundColor = VinylBackground) {
@@ -83,16 +75,27 @@ internal fun StartupSplash(
                     )
                 }
             } else {
-                FullBleedBox(modifier, backgroundColor = Color.White) {
-                    Image(
-                        painter = painterResource(R.mipmap.ic_launcher),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                ClassicArtSplash(modifier)
             }
         }
+    }
+}
+
+/**
+ * 原版启动图：整张图标画面居中、尺寸适中（不再是整屏铺满的大方图），底图跟随深浅色。
+ *
+ * 底色用 page_background，和 Theme.Music.Starting 的 windowSplashScreenBackground 同色，
+ * 所以平台 splash 淡出时不会闪一下白。
+ */
+@Composable
+private fun ClassicArtSplash(modifier: Modifier) {
+    FullBleedBox(modifier, backgroundColor = colorResource(R.color.page_background)) {
+        Image(
+            painter = painterResource(R.drawable.startup_classic_art),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(ClassicArtSize),
+        )
     }
 }
 
@@ -133,4 +136,5 @@ private fun loadStartupBitmap(context: Context, uri: Uri): Bitmap? =
 
 private val VinylIconSize = 260.dp
 private val VinylBackground = Color(0xFFFFC100)
+private val ClassicArtSize = 168.dp
 

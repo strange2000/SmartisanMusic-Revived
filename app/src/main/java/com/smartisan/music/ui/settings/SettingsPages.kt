@@ -146,7 +146,7 @@ internal fun SettingsRootPage(
                 R.string.app_icon_and_splash,
                 stringResource(appIcon.labelRes()) + " / " + stringResource(splashStyle.labelRes),
                 true,
-                RowShape.Single,
+                RowShape.Bottom,
                 onIconAndSplashClick,
             )
         }

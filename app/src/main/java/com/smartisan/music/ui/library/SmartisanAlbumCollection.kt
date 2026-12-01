@@ -147,7 +147,9 @@ internal fun SmartisanAlbumCollection(
         }
 
     SharedTransitionLayout(
-        modifier.fillMaxSize().clipToBounds().background(colorResource(R.color.page_background))
+        // Transparent on purpose: the album page paints the shared line texture behind it,
+        // so the collection must not cover it with an opaque page background.
+        modifier.fillMaxSize().clipToBounds()
     ) {
         if (!active) return@SharedTransitionLayout
         val sharedScope = this

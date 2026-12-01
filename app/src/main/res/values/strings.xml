@@ -94,7 +94,7 @@
     <string name="splash_settings">启动页</string>
     <string name="splash_choose">选择启动页</string>
     <string name="splash_classic">原版唱片</string>
-    <string name="splash_classic_summary">白底原版图标</string>
+    <string name="splash_classic_summary">唱片机图标</string>
     <string name="splash_vinyl">真我黑胶</string>
     <string name="splash_vinyl_summary">黄底黑胶唱片</string>
     <string name="splash_anime">动漫图片</string>

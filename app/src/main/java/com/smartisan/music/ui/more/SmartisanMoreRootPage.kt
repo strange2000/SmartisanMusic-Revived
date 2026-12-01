@@ -6,6 +6,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -34,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -285,20 +285,34 @@ internal fun MoreTitleBar(onSearchClick: () -> Unit) {
     )
 }
 
-/** 底部居中的圆形设置按钮：白底、细边、轻微投影，按压时灰显，沿用锤子设置图标。 */
+/**
+ * 底部居中的圆形设置按钮。
+ *
+ * 这里刻意不用 Material 的投影：深色主题下 6dp 阴影糊成一圈黑晕，和上方 group_list_item_bg_mid
+ * 的列表行完全不是一个语言。改成锤子式的做法——卡片底色 + 一条发丝描边（与 listview_dividerHeight
+ * 同一档粗细），按下时底色抬一档，靠色阶而不是阴影分层。
+ */
 @Composable
 private fun MoreSettingsFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectSmartisanPressedAsState()
-    val size = dimensionResource(R.dimen.list_item_min_height)
+    val size = 56.dp
     Box(
         modifier =
             modifier
-                .padding(bottom = 12.dp)
+                .padding(bottom = 14.dp)
                 .size(size)
-                .shadow(6.dp, CircleShape)
                 .clip(CircleShape)
-                .background(colorResource(R.color.surface_card))
+                .background(
+                    colorResource(
+                        if (pressed) R.color.surface_raised else R.color.surface_card
+                    )
+                )
+                .border(
+                    width = dimensionResource(R.dimen.listview_dividerHeight),
+                    color = colorResource(R.color.input_border),
+                    shape = CircleShape,
+                )
                 .clickable(
                     interactionSource = interactions,
                     indication = null,
@@ -314,7 +328,7 @@ private fun MoreSettingsFab(onClick: () -> Unit, modifier: Modifier = Modifier) 
                     pressed = pressed,
                 ),
             contentDescription = stringResource(R.string.setting),
-            modifier = Modifier.size(size * 0.56f),
+            modifier = Modifier.size(26.dp),
         )
     }
 }

@@ -134,7 +134,8 @@ internal fun LibraryFooter(@PluralsRes resource: Int, count: Int, modifier: Modi
         pluralStringResource(resource, count, count),
         modifier
             .fillMaxWidth()
-            .background(colorResource(R.color.page_background))
+            // No opaque background: the footer sits on the page's shared line texture and a
+            // separate fill would restart its tiling and show a seam.
             .padding(vertical = dimensionResource(R.dimen.footer_padding)),
         style =
             TextStyle(
