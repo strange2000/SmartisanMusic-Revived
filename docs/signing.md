@@ -52,3 +52,16 @@ apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk
 ## 首次安装为什么要卸载
 
 如果手机上原本装的是**另一个签名**的同包名应用（例如上游作者自己发布的包），第一次迁移必须卸载，之后同一把密钥签出的版本之间不再需要卸载。
+
+## 异地托管
+
+密钥不进本仓库，但也不只留在构建机上：私有仓库 [strange2000/android-keys](https://github.com/strange2000/android-keys) 存有同一份 keystore（含别名、密码、证书指纹与还原脚本）。
+
+构建机全丢之后的重建流程：
+
+```powershell
+gh repo clone strange2000/android-keys D:\android-build\key-repo
+D:\android-build\key-repo\restore.ps1 -Project smartisan-music
+```
+
+还原后核对 SHA-256 与 docs/signing.md 里的指纹，签名身份不变，已安装的应用仍可覆盖升级。
