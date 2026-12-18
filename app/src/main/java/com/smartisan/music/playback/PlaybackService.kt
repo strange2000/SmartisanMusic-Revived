@@ -4,21 +4,26 @@ package com.smartisan.music.playback
 
 import android.Manifest
 import android.app.PendingIntent
+import android.os.Handler
+import android.os.Looper
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.smartisan.music.data.online.NeteaseCrypto
+import com.smartisan.music.data.online.isOnlineNeteaseMediaItem
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.LibraryResult
@@ -74,6 +79,7 @@ class PlaybackService : MediaLibraryService() {
     private var pendingPlaybackStartFuture: SettableFuture<SessionResult>? = null
     private val playbackStartRequestGeneration = AtomicLong()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val playbackStartFadeController = PlaybackStartFadeController(serviceScope)
     @Volatile private var exclusionsSnapshot: LibraryExclusions = LibraryExclusions()
     private val exclusionsReady = CompletableDeferred<LibraryExclusions>()
@@ -91,6 +97,37 @@ class PlaybackService : MediaLibraryService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             val playbackPlayer = player ?: return
             playbackStartFadeController.onIsPlayingChanged(playbackPlayer, isPlaying)
+        }
+    }
+    // 网易云外链对无版权歌曲会 302 到 HTML 404 页，Media3 解码失败后停在 ERROR。
+    // 仅对在线条目自动跳到下一首，本地歌曲出错时保持原行为。
+    private val onlinePlaybackErrorListener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            val playbackPlayer = player ?: return
+            val failedItem = playbackPlayer.currentMediaItem ?: return
+            if (!isOnlineNeteaseMediaItem(failedItem)) return
+            Log.w(
+                PlaybackDiagnosticsTag,
+                "Online track failed id=${failedItem.mediaId} error=${error.message}",
+            )
+            if (!playbackPlayer.hasNextMediaItem()) return
+            // Media3 在 onPlayerError 回调返回之后才把状态切成 STATE_IDLE，而 prepare()
+            // 只在 IDLE 下生效；在回调内直接 seek/prepare 会被随后的 IDLE 覆盖。
+            // 投递到下一个消息循环，等 IDLE 就绪后再跳下一首并重新 prepare。
+            val failedMediaId = failedItem.mediaId
+            mainHandler.post {
+                val p = player ?: return@post
+                // 期间用户若已手动切歌就不再干预。
+                if (p.currentMediaItem?.mediaId != failedMediaId) return@post
+                p.seekToNextMediaItem()
+                p.prepare()
+                p.play()
+                Toast.makeText(
+                    this@PlaybackService,
+                    "已跳过无法播放的在线歌曲",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
         }
     }
 
@@ -114,10 +151,19 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         // Online (NetEase) streams redirect to an http CDN host, so cross-protocol redirects
-        // must be allowed for playback to start.
+        // must be allowed for playback to start. Unavailable tracks redirect to an HTML page
+        // that HTTP 200 + text/html; refusing non-audio responses makes ExoPlayer fail fast
+        // and lets onlinePlaybackErrorListener skip to the next track.
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setUserAgent(NeteaseCrypto.UserAgent)
+            .setContentTypePredicate { contentType ->
+                val mime = contentType.substringBefore(';').trim().lowercase()
+                // 无版权歌 302 到 HTML 404 页但仍是 HTTP 200，只接受音频 MIME 才能在
+                // 打开阶段就失败并触发 onPlayerError → 自动跳下一首。
+                // 正常 CDN 返回 audio/mpeg，兼容少数返回 application/octet-stream 的源。
+                mime.startsWith("audio/") || mime == "application/octet-stream"
+            }
         val mediaSourceFactory = DefaultMediaSourceFactory(
             DefaultDataSource.Factory(this, httpDataSourceFactory),
         )
@@ -139,6 +185,7 @@ class PlaybackService : MediaLibraryService() {
         }
         exoPlayer.addListener(audioFxPlayerListener)
         exoPlayer.addListener(playbackStartFadePlayerListener)
+        exoPlayer.addListener(onlinePlaybackErrorListener)
         playbackMetadataPreloader = PlaybackMetadataPreloader(
             context = this,
             player = exoPlayer,
@@ -154,7 +201,6 @@ class PlaybackService : MediaLibraryService() {
         )
             .setSessionActivity(createSessionActivityPendingIntent())
             .setBitmapLoader(artworkBitmapLoader)
-            .setPeriodicPositionUpdateEnabled(false)
             .build()
 
         playbackPlayCountTracker = PlaybackPlayCountTracker(
@@ -233,6 +279,7 @@ class PlaybackService : MediaLibraryService() {
         PlaybackSleepTimer.cancel()
         player?.removeListener(audioFxPlayerListener)
         player?.removeListener(playbackStartFadePlayerListener)
+        player?.removeListener(onlinePlaybackErrorListener)
         playbackStartFadeController.release(player)
         playbackAudioFxController?.release()
         playbackAudioFxController = null

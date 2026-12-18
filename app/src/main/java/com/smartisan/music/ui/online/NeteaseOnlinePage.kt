@@ -153,6 +153,7 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
         }
 
     fun open(target: OnlineTarget) {
+        searchOpen = false
         stack.add(target)
     }
 

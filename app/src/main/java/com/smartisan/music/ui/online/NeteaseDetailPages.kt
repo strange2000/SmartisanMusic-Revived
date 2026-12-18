@@ -325,6 +325,8 @@ internal fun OnlineArtistDetailPage(
         artist == null -> OnlineStatusMessage(text = "正在加载" + fallbackTitle + "…")
         else -> {
             val currentArtist = artist!!
+            val albumCount =
+                if (currentArtist.albumSize > 0) currentArtist.albumSize else albums?.size ?: 0
             LazyColumn(Modifier.fillMaxSize()) {
                 item(key = "header") {
                     Column(
@@ -375,7 +377,7 @@ internal fun OnlineArtistDetailPage(
                                 Spacer(Modifier.height(6.dp))
                                 OnlineText(
                                     text =
-                                        currentArtist.albumSize.toString() + " 张专辑" +
+                                        albumCount.toString() + " 张专辑" +
                                             if (currentArtist.fansCount > 0L)
                                                 " · " + formatPlayCount(currentArtist.fansCount) + " 粉丝"
                                             else "",
