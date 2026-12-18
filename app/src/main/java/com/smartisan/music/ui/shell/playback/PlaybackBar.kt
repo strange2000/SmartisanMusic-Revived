@@ -9,12 +9,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,6 +44,7 @@ import com.smartisan.music.ui.components.SmartisanTouchShield
 import com.smartisan.music.ui.components.rememberSmartisanDrawablePainter
 import com.smartisan.music.ui.components.smartisanClick
 import com.smartisan.music.ui.components.smartisanTextSize
+import com.smartisan.music.ui.online.OnlineCoverCorner
 
 @Composable
 internal fun PlaybackBar(
@@ -125,6 +128,7 @@ internal fun PlaybackBar(
                                 Box(
                                     Modifier.padding(start = coverPadding)
                                         .size(coverSize)
+                                        .clip(RoundedCornerShape(OnlineCoverCorner))
                                         .clickable(
                                             remember { MutableInteractionSource() },
                                             null,
@@ -136,7 +140,7 @@ internal fun PlaybackBar(
                                             artworkBitmap.asImageBitmap(),
                                             null,
                                             Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Inside,
+                                            contentScale = ContentScale.Crop,
                                         )
                                     } else {
                                         Image(
@@ -145,7 +149,7 @@ internal fun PlaybackBar(
                                             ),
                                             null,
                                             Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Inside,
+                                            contentScale = ContentScale.Crop,
                                         )
                                     }
                                 }
