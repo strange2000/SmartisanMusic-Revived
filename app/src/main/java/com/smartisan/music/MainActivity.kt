@@ -207,21 +207,32 @@ class MainActivity : AppCompatActivity() {
 @Composable
 private fun RequestAudioPermissionOnLaunch() {
     val context = LocalContext.current
-    val permission =
+    val audioPermission =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_AUDIO
         } else {
             Manifest.permission.READ_EXTERNAL_STORAGE
         }
+    val permissions =
+        buildList {
+            add(audioPermission)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     val permissionLauncher =
-        rememberLauncherForActivityResult(contract = ActivityResultContracts.RequestPermission()) {}
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestMultiplePermissions(),
+        ) {}
 
-    LaunchedEffect(permission) {
-        if (
-            ContextCompat.checkSelfPermission(context, permission) !=
-                PackageManager.PERMISSION_GRANTED
-        ) {
-            permissionLauncher.launch(permission)
+    LaunchedEffect(audioPermission) {
+        val missing =
+            permissions.filter { permission ->
+                ContextCompat.checkSelfPermission(context, permission) !=
+                    PackageManager.PERMISSION_GRANTED
+            }
+        if (missing.isNotEmpty()) {
+            permissionLauncher.launch(missing.toTypedArray())
         }
     }
 }

@@ -72,6 +72,7 @@ class PlaybackService : MediaLibraryService() {
     private var playbackPlayCountTracker: PlaybackPlayCountTracker? = null
     private var playbackAudioFxController: PlaybackAudioFxController? = null
     private var playbackMetadataPreloader: PlaybackMetadataPreloader? = null
+    private var flymeStatusBarLyrics: FlymeStatusBarLyrics? = null
     private var mediaSessionArtworkBitmapLoader: MediaSessionArtworkBitmapLoader? = null
     private var pendingStatsLibraryRefreshJob: Job? = null
     private var pendingRatingLibraryRefreshJob: Job? = null
@@ -194,7 +195,7 @@ class PlaybackService : MediaLibraryService() {
             preloader.start()
         }
         mediaSessionArtworkBitmapLoader = artworkBitmapLoader
-        mediaLibrarySession = MediaLibrarySession.Builder(
+        val session = MediaLibrarySession.Builder(
             this,
             PlaybackStartFadePlayer(exoPlayer, playbackStartFadeController),
             PlaybackLibrarySessionCallback(),
@@ -202,6 +203,13 @@ class PlaybackService : MediaLibraryService() {
             .setSessionActivity(createSessionActivityPendingIntent())
             .setBitmapLoader(artworkBitmapLoader)
             .build()
+        mediaLibrarySession = session
+        flymeStatusBarLyrics = FlymeStatusBarLyrics(
+            context = this,
+            player = exoPlayer,
+            mediaSession = session,
+            scope = serviceScope,
+        ).also { lyrics -> lyrics.start() }
 
         playbackPlayCountTracker = PlaybackPlayCountTracker(
             player = exoPlayer,
@@ -274,6 +282,8 @@ class PlaybackService : MediaLibraryService() {
         pendingRatingLibraryRefreshJob = null
         playbackMetadataPreloader?.stop()
         playbackMetadataPreloader = null
+        flymeStatusBarLyrics?.stop()
+        flymeStatusBarLyrics = null
         cancelPendingPlaybackStart()
         serviceScope.cancel()
         PlaybackSleepTimer.cancel()
