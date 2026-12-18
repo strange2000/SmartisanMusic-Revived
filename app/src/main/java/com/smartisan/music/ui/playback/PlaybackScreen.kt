@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -49,6 +50,7 @@ import androidx.media3.common.Player
 import com.smartisan.music.R
 import com.smartisan.music.data.favorite.FavoriteSongsRepository
 import com.smartisan.music.data.online.isOnlineNeteaseMediaItem
+import com.smartisan.music.data.online.onlineNeteaseSongId
 import com.smartisan.music.data.playlist.PlaylistRepository
 import com.smartisan.music.data.settings.PlaybackSettings
 import com.smartisan.music.isExternalAudioLaunchItem
@@ -65,6 +67,8 @@ import com.smartisan.music.playback.removeMediaItemsByMediaIds
 import com.smartisan.music.playback.setScratchSeekModeEnabled
 import com.smartisan.music.playback.startSleepTimer
 import com.smartisan.music.ui.components.MediaStoreDeleteItem
+import com.smartisan.music.ui.components.SmartisanTitleBar
+import com.smartisan.music.ui.components.SmartisanTitleBarAction
 import com.smartisan.music.ui.components.SmartisanTouchShield
 import com.smartisan.music.ui.components.loadEmbeddedArtwork
 import com.smartisan.music.ui.components.peekArtworkThumbnail
@@ -97,6 +101,7 @@ fun PlaybackScreen(
     onLibraryChanged: () -> Unit = {},
     onFavoriteToggle: ((MediaItem) -> Unit)? = null,
     showTopBar: Boolean = true,
+    onCommentsRequested: (Long) -> Unit = {},
 ) {
     val controller = LocalPlaybackController.current
     val context = LocalContext.current
@@ -473,6 +478,8 @@ fun PlaybackScreen(
     val currentMediaItem = state.mediaItem
     val currentMediaId = currentMediaItem?.mediaId
     val currentIsExternalAudio = currentMediaItem?.isExternalAudioLaunchItem() == true
+    val currentOnlineSongId =
+        currentMediaItem?.takeIf(::isOnlineNeteaseMediaItem)?.let(::onlineNeteaseSongId)
     val favoriteEnabled =
         !currentIsExternalAudio && !currentMediaId.isNullOrBlank() && currentMediaId in favoriteIds
     val coverPreviewPositionMs = coverPageState.previewPositionMs
@@ -988,8 +995,13 @@ fun PlaybackScreen(
                     }
                 }
             },
-        )
-    }
+        commentsEnabled = currentOnlineSongId != null,
+        onCommentsClick = {
+            showMorePanel = false
+            currentOnlineSongId?.let(onCommentsRequested)
+        },
+    )
+}
 }
 
 private tailrec fun Context.findActivity(): Activity? {

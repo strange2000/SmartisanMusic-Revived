@@ -51,6 +51,8 @@ import com.smartisan.music.playback.await
 import com.smartisan.music.playback.setTrackRating
 import com.smartisan.music.ui.components.SmartisanTitleBar
 import com.smartisan.music.ui.components.SmartisanTitleBarAction
+import com.smartisan.music.ui.library.libraryTexture
+import com.smartisan.music.ui.online.OnlineCommentsPage
 import com.smartisan.music.ui.shell.titlebar.TitleBarShadow
 import com.smartisan.music.ui.songs.songRating
 import kotlinx.coroutines.launch
@@ -87,6 +89,7 @@ internal fun PlaybackPage(
             )
         }
     var queueVisible by remember { mutableStateOf(false) }
+    var commentsSongId by remember { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     val titleContentHeight = dimensionResource(R.dimen.titlebar_height)
     val density = LocalDensity.current
@@ -235,6 +238,7 @@ internal fun PlaybackPage(
                 onFavoriteToggle = onFavoriteToggle,
                 onCollapse = onCollapse,
                 showTopBar = false,
+                onCommentsRequested = { songId -> commentsSongId = songId },
                 modifier = Modifier.fillMaxSize().padding(top = titleTopPadding),
             )
         }
@@ -255,6 +259,34 @@ internal fun PlaybackPage(
             },
             modifier = Modifier.align(Alignment.TopCenter).zIndex(3f),
         )
+        val commentsId = commentsSongId
+        if (commentsId != null) {
+            Column(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .zIndex(4f)
+                        .background(colorResource(R.color.page_background))
+                        .libraryTexture()
+            ) {
+                SmartisanTitleBar(
+                    title = stringResource(R.string.view_comments),
+                    navigationIcon =
+                        SmartisanTitleBarAction(
+                            iconRes = R.drawable.standard_icon_back_selector,
+                            contentDescription = stringResource(R.string.back),
+                            onClick = { commentsSongId = null },
+                        ),
+                )
+                OnlineCommentsPage(
+                    songId = commentsId,
+                    songTitle = titleState.title,
+                    artistText = titleState.artist,
+                    coverUrl =
+                        queueSnapshot.current?.mediaItem?.mediaMetadata?.artworkUri?.toString(),
+                )
+            }
+            BackHandler { commentsSongId = null }
+        }
     }
 }
 

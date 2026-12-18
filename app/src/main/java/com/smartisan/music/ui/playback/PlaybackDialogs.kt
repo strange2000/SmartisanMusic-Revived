@@ -42,6 +42,7 @@ internal data class PlaybackMoreActionCallbacks(
     val onSleepTimerClick: () -> Unit,
     val onScratchToggle: () -> Unit,
     val onDeleteClick: () -> Unit,
+    val onCommentsClick: () -> Unit = {},
     val onDismissRequest: () -> Unit,
 )
 
@@ -54,6 +55,7 @@ internal fun PlaybackMoreActionsOverlay(
     sleepTimerActive: Boolean,
     addToPlaylistEnabled: Boolean,
     shareEnabled: Boolean,
+    commentsEnabled: Boolean = false,
     callbacks: PlaybackMoreActionCallbacks,
     modifier: Modifier = Modifier,
 ) {
@@ -67,6 +69,7 @@ internal fun PlaybackMoreActionsOverlay(
                 sleepTimerActive,
                 addToPlaylistEnabled,
                 shareEnabled,
+                commentsEnabled,
                 callbacks,
             )
         items.chunked(MoreActionColumnCount).forEach { row ->
@@ -246,6 +249,7 @@ private fun buildMoreActions(
     sleepTimerActive: Boolean,
     addToPlaylistEnabled: Boolean,
     shareEnabled: Boolean,
+    commentsEnabled: Boolean,
     callbacks: PlaybackMoreActionCallbacks,
 ): List<MoreActionItem> {
     return listOf(
@@ -302,11 +306,19 @@ private fun buildMoreActions(
             selected = scratchEnabled,
             onClick = callbacks.onScratchToggle,
         ),
-        MoreActionItem(
-            labelRes = R.string.delete,
-            iconRes = R.drawable.more_select_icon_delete,
-            onClick = callbacks.onDeleteClick,
-        ),
+        if (commentsEnabled) {
+            MoreActionItem(
+                labelRes = R.string.view_comments,
+                iconRes = R.drawable.more_select_icon_comment,
+                onClick = callbacks.onCommentsClick,
+            )
+        } else {
+            MoreActionItem(
+                labelRes = R.string.delete,
+                iconRes = R.drawable.more_select_icon_delete,
+                onClick = callbacks.onDeleteClick,
+            )
+        },
         MoreActionItem(
             labelRes = R.string.share,
             iconRes = R.drawable.more_select_icon_share,

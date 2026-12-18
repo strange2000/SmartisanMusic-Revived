@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -767,6 +768,40 @@ internal fun OnlineFeatureCard(
             }
         }
     }
+}
+
+/** 私人FM：锤子列表式的单行横条（48dp 圆唱片 + 两行文字），与上方大卡片区分开。 */
+@Composable
+internal fun OnlineFmCard(
+    coverUrl: String?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    LibrarySummaryRow(
+        title = "私人FM · 漫游模式",
+        subtitle = "不重复地为你挑歌，可随时换一批",
+        onClick = onClick,
+        modifier = modifier,
+        leadingContent = {
+            Box(
+                Modifier
+                    .padding(start = OnlineTextInset)
+                    .size(dimensionResource(R.dimen.listview_item_image_width))
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                NeteaseCover(
+                    url = coverUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 24.dp,
+                )
+                Box(Modifier.size(13.dp).clip(CircleShape).background(Color.White))
+                Box(Modifier.size(5.dp).clip(CircleShape).background(colorResource(R.color.online_feature_sub)))
+            }
+        },
+        textInset = dimensionResource(R.dimen.common_padding_left),
+    )
+    LibraryDivider()
 }
 
 /** 横向推荐卡片：圆角小封面 + 两行标题 + 副标题。 */
