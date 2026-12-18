@@ -55,6 +55,7 @@ internal fun NeteaseSongActionSheet(
     removablePlaylistId: Long? = null,
     onDismiss: () -> Unit,
     onToast: (String) -> Unit,
+    onOpenComments: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -86,6 +87,12 @@ internal fun NeteaseSongActionSheet(
                 }
             }
             SheetAction("加入歌单") { pickerVisible = true }
+            if (onOpenComments != null) {
+                SheetAction("查看评论") {
+                    onDismiss()
+                    onOpenComments()
+                }
+            }
             if (removablePlaylistId != null && removablePlaylistId > 0L) {
                 SheetAction("从本歌单移除") {
                     if (busy) return@SheetAction
@@ -260,7 +267,42 @@ internal fun NeteaseCreatePlaylistDialog(
     onDismiss: () -> Unit,
     onCreated: (String) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
+    OnlineNameDialog(
+        title = "新建歌单",
+        placeholder = "歌单名称",
+        initialName = "",
+        confirmLabel = "创建",
+        onDismiss = onDismiss,
+        onConfirm = onCreated,
+    )
+}
+
+@Composable
+internal fun NeteaseRenamePlaylistDialog(
+    initialName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    OnlineNameDialog(
+        title = "重命名歌单",
+        placeholder = "歌单名称",
+        initialName = initialName,
+        confirmLabel = "重命名",
+        onDismiss = onDismiss,
+        onConfirm = onConfirm,
+    )
+}
+
+@Composable
+private fun OnlineNameDialog(
+    title: String,
+    placeholder: String,
+    initialName: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember(initialName) { mutableStateOf(initialName) }
     SmartisanModal(onDismiss = onDismiss) {
         Column(
             Modifier
@@ -269,7 +311,7 @@ internal fun NeteaseCreatePlaylistDialog(
                 .background(colorResource(R.color.surface_card))
                 .padding(18.dp)
         ) {
-            OnlineText(text = "新建歌单", size = 16, weight = FontWeight.Medium)
+            OnlineText(text = title, size = 16, weight = FontWeight.Medium)
             Spacer(Modifier.height(14.dp))
             Box(
                 Modifier
@@ -279,7 +321,7 @@ internal fun NeteaseCreatePlaylistDialog(
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 if (name.isEmpty()) {
-                    OnlineText(text = "歌单名称", size = 14, color = colorResource(R.color.text_placeholder))
+                    OnlineText(text = placeholder, size = 14, color = colorResource(R.color.text_placeholder))
                 }
                 BasicTextField(
                     value = name,
@@ -319,12 +361,12 @@ internal fun NeteaseCreatePlaylistDialog(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = smartisanClick { if (name.isNotBlank()) onCreated(name.trim()) },
+                            onClick = smartisanClick { if (name.isNotBlank()) onConfirm(name.trim()) },
                         )
                         .padding(vertical = 11.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    OnlineText(text = "创建", size = 14, color = androidx.compose.ui.graphics.Color.White)
+                    OnlineText(text = confirmLabel, size = 14, color = androidx.compose.ui.graphics.Color.White)
                 }
             }
         }

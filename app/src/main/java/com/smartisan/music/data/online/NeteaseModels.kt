@@ -99,12 +99,34 @@ data class NeteaseSession(
     val profile: NeteaseProfile? = null,
 )
 
+/** 歌曲评论。time 为毫秒时间戳；回复某条评论时 repliedNickname / repliedContent 有值。 */
+data class NeteaseComment(
+    val id: Long,
+    val userId: Long = 0L,
+    val nickname: String = "",
+    val avatarUrl: String? = null,
+    val content: String = "",
+    val time: Long = 0L,
+    val likedCount: Int = 0,
+    val liked: Boolean = false,
+    val repliedNickname: String? = null,
+    val repliedContent: String? = null,
+)
+
+data class NeteaseCommentPage(
+    val hot: List<NeteaseComment> = emptyList(),
+    val comments: List<NeteaseComment> = emptyList(),
+    val total: Int = 0,
+    val hasMore: Boolean = false,
+)
+
 /** 搜索类型，与网易云 `type` 参数一致。 */
 enum class NeteaseSearchType(val value: Int) {
     Song(1),
     Album(10),
     Artist(100),
     Playlist(1000),
+    Radio(1009),
 }
 
 data class NeteaseSearchResult(
@@ -112,5 +134,6 @@ data class NeteaseSearchResult(
     val artists: List<NeteaseArtist> = emptyList(),
     val albums: List<NeteaseAlbum> = emptyList(),
     val playlists: List<NeteasePlaylist> = emptyList(),
+    val radios: List<NeteaseRadio> = emptyList(),
     val hasMore: Boolean = false,
 )

@@ -24,11 +24,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ import com.smartisan.music.ui.library.libraryTexture
 import com.smartisan.music.ui.components.rememberSmartisanDrawablePainter
 import com.smartisan.music.ui.components.smartisanClick
 import com.smartisan.music.ui.songs.SongPlaybackState
+import kotlinx.coroutines.launch
 
 
 @Composable
@@ -124,6 +127,9 @@ internal fun OnlinePlaylistDetailPage(
     var detail by remember { mutableStateOf<NeteasePlaylistDetail?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableStateOf(0) }
+    var renaming by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(playlistId, reloadKey) {
         detail = null
@@ -166,6 +172,7 @@ internal fun OnlinePlaylistDetailPage(
                             onDelete = {
                                 onRequestDeletePlaylist(playlistId, playlist.name.ifBlank { fallbackTitle })
                             },
+                            onRename = { renaming = true },
                         )
                         if (playlist.description.isNotBlank()) {
                             OnlineText(
@@ -196,6 +203,28 @@ internal fun OnlinePlaylistDetailPage(
                 }
                 item { Spacer(Modifier.height(16.dp)) }
             }
+        }
+    }
+
+    if (renaming) {
+        val playlist = detail?.playlist
+        if (playlist != null) {
+            NeteaseRenamePlaylistDialog(
+                initialName = playlist.name.ifBlank { fallbackTitle },
+                onDismiss = { renaming = false },
+                onConfirm = { newName ->
+                    renaming = false
+                    scope.launch {
+                        NeteaseRepository
+                            .renamePlaylist(playlistId, newName)
+                            .onSuccess {
+                                showOnlineToast(context, "已重命名为「" + newName + "」")
+                                reloadKey += 1
+                            }
+                            .onFailure { showOnlineToast(context, it.message ?: "重命名失败") }
+                    }
+                },
+            )
         }
     }
 }

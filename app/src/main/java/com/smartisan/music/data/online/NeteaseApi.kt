@@ -152,6 +152,7 @@ internal object NeteaseApi {
             artists = parseArtistArray(result.optJSONArray("artists")),
             albums = parseAlbumArray(result.optJSONArray("albums")),
             playlists = parsePlaylistArray(result.optJSONArray("playlists")),
+            radios = parseRadioArray(result.optJSONArray("djRadios")),
             hasMore = result.optBoolean("more"),
         )
     }
@@ -285,22 +286,105 @@ internal object NeteaseApi {
             .put("limit", limit)
             .put("offset", 0)
         val json = NeteaseHttp.postWeapi("/api/djradio/recommend/v1", payload)
-        val array = json.optJSONArray("djRadios") ?: return emptyList()
+        return parseRadioArray(json.optJSONArray("djRadios"))
+    }
+
+    /** 私人FM：一次性返回若干首推荐歌曲。 */
+    fun fmSongs(): List<NeteaseSong> {
+        val json = NeteaseHttp.postWeapi("/api/v1/radio/get", JSONObject())
+        val code = json.optInt("code")
+        if (code != 200) {
+            throw IllegalStateException(if (code == 301) "请先登录网易云账号" else "私人FM获取失败（code=$code）")
+        }
+        return parseSongArray(json.optJSONArray("data"))
+    }
+
+    fun renamePlaylist(playlistId: Long, name: String): Boolean {
+        val payload = JSONObject()
+            .put("id", playlistId)
+            .put("name", name)
+        val json = NeteaseHttp.postWeapi("/api/playlist/update/name", payload)
+        val code = json.optInt("code")
+        if (code != 200) {
+            throw IllegalStateException(if (code == 301) "请先登录网易云账号" else "歌单重命名失败（code=$code）")
+        }
+        return true
+    }
+
+    // ---- 歌曲评论（贴吧/云村）----
+
+    fun comments(songId: Long, offset: Int = 0, limit: Int = 20): NeteaseCommentPage {
+        val threadId = "R_SO_4_$songId"
+        val payload = JSONObject()
+            .put("rid", threadId)
+            .put("offset", offset)
+            .put("total", true)
+            .put("limit", limit)
+            .put("csrf_token", "")
+        val json = NeteaseHttp.postWeapi("/api/v1/resource/comments/$threadId", payload)
+        return NeteaseCommentPage(
+            hot = parseCommentArray(json.optJSONArray("hotComments")),
+            comments = parseCommentArray(json.optJSONArray("comments")),
+            total = json.optInt("total"),
+            hasMore = json.optBoolean("more"),
+        )
+    }
+
+    fun postComment(songId: Long, content: String): Boolean {
+        val payload = JSONObject()
+            .put("threadId", "R_SO_4_$songId")
+            .put("content", content)
+        val json = NeteaseHttp.postWeapi("/api/resource/comments/add", payload)
+        val code = json.optInt("code")
+        if (code != 200) {
+            throw IllegalStateException(if (code == 301) "请先登录网易云账号" else "评论发送失败（code=$code）")
+        }
+        return true
+    }
+
+    /** 点赞/取消点赞评论：接口要求同时带 threadId，否则返回 400 参数错误。 */
+    fun likeComment(songId: Long, commentId: Long, like: Boolean): Boolean {
+        val payload = JSONObject()
+            .put("threadId", "R_SO_4_$songId")
+            .put("commentId", commentId)
+            .put("like", like)
+        val json = NeteaseHttp.postWeapi("/api/v1/comment/like", payload)
+        val code = json.optInt("code")
+        if (code != 200) {
+            throw IllegalStateException(if (code == 301) "请先登录网易云账号" else "评论点赞失败（code=$code）")
+        }
+        return true
+    }
+
+    private fun parseCommentArray(array: JSONArray?): List<NeteaseComment> {
+        if (array == null) return emptyList()
         return buildList {
             for (index in 0 until array.length()) {
                 val item = array.optJSONObject(index) ?: continue
-                add(
-                    NeteaseRadio(
-                        id = item.optLong("id"),
-                        name = item.optString("name"),
-                        coverUrl = artwork(item.optString("picUrl"), CoverSize),
-                        description = item.textOrEmpty("desc"),
-                        programCount = item.optInt("programCount"),
-                        djName = item.optJSONObject("dj")?.optString("nickname").orEmpty(),
-                    ),
-                )
+                val comment = parseComment(item) ?: continue
+                add(comment)
             }
         }
+    }
+
+    private fun parseComment(json: JSONObject): NeteaseComment? {
+        val id = json.optLong("commentId")
+        if (id <= 0L) return null
+        val user = json.optJSONObject("user")
+        val replied = json.optJSONArray("beReplied")?.optJSONObject(0)
+        return NeteaseComment(
+            id = id,
+            userId = user?.optLong("userId") ?: 0L,
+            nickname = user?.optString("nickname").orEmpty(),
+            avatarUrl = artwork(user?.optString("avatarUrl"), 120),
+            content = json.textOrEmpty("content"),
+            time = json.optLong("time"),
+            likedCount = json.optInt("likedCount"),
+            liked = json.optBoolean("liked"),
+            repliedNickname =
+                replied?.optJSONObject("user")?.optString("nickname").orEmpty().ifBlank { null },
+            repliedContent = replied?.optString("content").orEmpty().ifBlank { null },
+        )
     }
 
     fun djPrograms(radioId: Long, limit: Int = 50): List<NeteaseProgram> {
@@ -415,6 +499,25 @@ internal object NeteaseApi {
             for (index in 0 until array.length()) {
                 val item = array.optJSONObject(index) ?: continue
                 add(parseAlbum(item))
+            }
+        }
+    }
+
+    private fun parseRadioArray(array: JSONArray?): List<NeteaseRadio> {
+        if (array == null) return emptyList()
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                add(
+                    NeteaseRadio(
+                        id = item.optLong("id"),
+                        name = item.optString("name"),
+                        coverUrl = artwork(item.optString("picUrl"), CoverSize),
+                        description = item.textOrEmpty("desc"),
+                        programCount = item.optInt("programCount"),
+                        djName = item.optJSONObject("dj")?.optString("nickname").orEmpty(),
+                    ),
+                )
             }
         }
     }

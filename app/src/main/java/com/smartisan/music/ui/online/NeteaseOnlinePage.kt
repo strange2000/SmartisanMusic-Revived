@@ -93,6 +93,10 @@ internal sealed interface OnlineTarget {
     data class ArtistDetail(val artistId: Long, val title: String) : OnlineTarget
 
     data class RadioDetail(val radioId: Long, val title: String) : OnlineTarget
+
+    data object Fm : OnlineTarget
+
+    data class Comments(val songId: Long, val title: String, val artist: String) : OnlineTarget
 }
 
 internal fun playOnlineSongs(browser: MediaBrowser?, songs: List<NeteaseSong>, startIndex: Int = 0) {
@@ -111,6 +115,8 @@ internal fun onlineTargetTitle(target: OnlineTarget): String {
         is OnlineTarget.AlbumDetail -> target.title
         is OnlineTarget.ArtistDetail -> target.title
         is OnlineTarget.RadioDetail -> target.title
+        OnlineTarget.Fm -> "私人FM"
+        is OnlineTarget.Comments -> "评论"
     }
 }
 
@@ -308,6 +314,10 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
             liked = song.id in likedIds,
             onDismiss = { actionSong = null },
             onToast = { showOnlineToast(context, it) },
+            onOpenComments = {
+                actionSong = null
+                open(OnlineTarget.Comments(song.id, song.name, song.artistText))
+            },
         )
     }
 }
@@ -377,6 +387,19 @@ private fun OnlineTargetBody(
                 playbackState = playbackState,
                 onPlay = onPlay,
             )
+        OnlineTarget.Fm ->
+            OnlineFmPage(
+                likedIds = likedIds,
+                playbackState = playbackState,
+                onPlay = onPlay,
+                onTrackMore = onTrackMore,
+            )
+        is OnlineTarget.Comments ->
+            OnlineCommentsPage(
+                songId = target.songId,
+                songTitle = target.title,
+                artistText = target.artist,
+            )
     }
 }
 
@@ -441,6 +464,15 @@ private fun OnlineRecommendContent(loggedIn: Boolean, onOpen: (OnlineTarget) -> 
                 subtitle = if (daily.isEmpty()) "每日 6:00 更新" else daily.size.toString() + " 首歌曲",
                 covers = daily.take(3).map { it.coverUrl },
                 onClick = { onOpen(OnlineTarget.DailyRecommend) },
+            )
+        }
+        item(key = "fm") {
+            OnlineFeatureCard(
+                label = "私人FM",
+                title = "漫游模式",
+                subtitle = "不重复地为你挑歌",
+                covers = daily.take(3).map { it.coverUrl },
+                onClick = { onOpen(OnlineTarget.Fm) },
             )
         }
         if (playlists.isNotEmpty()) {
@@ -956,7 +988,7 @@ private fun OnlineSearchContent(
                         Box {
                             if (keyword.isEmpty()) {
                                 OnlineText(
-                                    text = "搜索 歌曲、歌手、专辑、歌单",
+                                    text = "搜索 歌曲、歌手、专辑、歌单、播客",
                                     size = 13,
                                     color = colorResource(R.color.text_placeholder),
                                 )
@@ -981,13 +1013,14 @@ private fun OnlineSearchContent(
             )
         }
         OnlineSegmentedBar(
-            labels = listOf("单曲", "歌手", "专辑", "歌单"),
+            labels = listOf("单曲", "歌手", "专辑", "歌单", "播客"),
             selected =
                 when (type) {
                     NeteaseSearchType.Song -> 0
                     NeteaseSearchType.Artist -> 1
                     NeteaseSearchType.Album -> 2
                     NeteaseSearchType.Playlist -> 3
+                    NeteaseSearchType.Radio -> 4
                 },
             onSelected = { index ->
                 type =
@@ -995,7 +1028,8 @@ private fun OnlineSearchContent(
                         0 -> NeteaseSearchType.Song
                         1 -> NeteaseSearchType.Artist
                         2 -> NeteaseSearchType.Album
-                        else -> NeteaseSearchType.Playlist
+                        3 -> NeteaseSearchType.Playlist
+                        else -> NeteaseSearchType.Radio
                     }
                 if (keyword.isNotBlank()) submit(keyword)
             },
@@ -1020,6 +1054,7 @@ private fun OnlineSearchContent(
                 val artists = current.artists
                 val albums = current.albums
                 val playlists = current.playlists
+                val radios = current.radios
                 if (songs.isNotEmpty()) {
                     item(key = "song-title") { OnlineSectionTitle("单曲") }
                     itemsIndexed(songs, key = { _, song -> "s-" + song.id }) { index, song ->
@@ -1066,7 +1101,24 @@ private fun OnlineSearchContent(
                         )
                     }
                 }
-                if (songs.isEmpty() && artists.isEmpty() && albums.isEmpty() && playlists.isEmpty()) {
+                if (radios.isNotEmpty()) {
+                    item(key = "radio-title") { OnlineSectionTitle("播客") }
+                    items(radios, key = { "rd-" + it.id }) { radio ->
+                        OnlineCellRow(
+                            coverUrl = radio.coverUrl,
+                            title = radio.name,
+                            subtitle =
+                                buildList {
+                                    if (radio.djName.isNotBlank()) add(radio.djName)
+                                    if (radio.programCount > 0) add(radio.programCount.toString() + " 期")
+                                }.joinToString(" · "),
+                            onClick = { onOpen(OnlineTarget.RadioDetail(radio.id, radio.name)) },
+                        )
+                    }
+                }
+                if (songs.isEmpty() && artists.isEmpty() && albums.isEmpty() &&
+                    playlists.isEmpty() && radios.isEmpty()
+                ) {
                     item { OnlineStatusMessage(text = "没有找到相关内容") }
                 }
                 item { Spacer(Modifier.height(16.dp)) }

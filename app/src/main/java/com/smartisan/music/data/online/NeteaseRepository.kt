@@ -184,6 +184,20 @@ object NeteaseRepository {
     suspend fun djPrograms(radioId: Long, limit: Int = 50): Result<List<NeteaseProgram>> =
         runCatchingIo { NeteaseApi.djPrograms(radioId, limit) }
 
+    suspend fun comments(songId: Long, offset: Int = 0, limit: Int = 20): Result<NeteaseCommentPage> =
+        runCatchingIo { NeteaseApi.comments(songId, offset, limit) }
+
+    suspend fun postComment(songId: Long, content: String): Result<Boolean> =
+        runCatchingIo { NeteaseApi.postComment(songId, content) }
+
+    suspend fun likeComment(songId: Long, commentId: Long, like: Boolean): Result<Boolean> =
+        runCatchingIo { NeteaseApi.likeComment(songId, commentId, like) }
+
+    suspend fun fmSongs(): Result<List<NeteaseSong>> = runCatchingIo { NeteaseApi.fmSongs() }
+
+    suspend fun renamePlaylist(playlistId: Long, name: String): Result<Boolean> =
+        runCatchingIo { NeteaseApi.renamePlaylist(playlistId, name) }
+
     private suspend fun <T> runCatchingIo(block: suspend () -> T): Result<T> =
         withContext(Dispatchers.IO) {
             runCatching { block() }

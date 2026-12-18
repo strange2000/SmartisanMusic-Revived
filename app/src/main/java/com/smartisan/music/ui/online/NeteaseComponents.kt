@@ -416,6 +416,7 @@ internal fun OnlineDetailHeader(
     onShuffle: () -> Unit,
     onSubtitleClick: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onRename: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().libraryTexture(R.drawable.ablum_crosstexture_bg)) {
         Row(
@@ -506,6 +507,24 @@ internal fun OnlineDetailHeader(
                 .height(45.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onRename != null) {
+                Box(
+                    Modifier
+                        .size(45.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = smartisanClick(onRename),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        rememberSmartisanDrawablePainter(R.drawable.rename_playlist_selector),
+                        null,
+                        Modifier.size(22.dp),
+                    )
+                }
+            }
             if (onDelete != null) {
                 Box(
                     Modifier
