@@ -60,6 +60,7 @@ internal fun SettingsRootPage(
     navigationSettings: NavigationSettings,
     themeMode: ThemeMode,
     appIcon: AppIcon,
+    splashStyle: SplashStyle,
     onClose: () -> Unit,
     onScratchEnabledChange: (Boolean) -> Unit,
     onHidePlayerAxisEnabledChange: (Boolean) -> Unit,
@@ -67,7 +68,7 @@ internal fun SettingsRootPage(
     onAudioFxClick: () -> Unit,
     onArtistSeparatorsClick: () -> Unit,
     onNavigationClick: () -> Unit,
-    onAppIconClick: () -> Unit,
+    onIconAndSplashClick: () -> Unit,
     onThemeClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -142,11 +143,11 @@ internal fun SettingsRootPage(
                 onThemeClick,
             )
             SettingsValueRow(
-                R.string.app_icon,
-                stringResource(appIcon.labelRes()),
+                R.string.app_icon_and_splash,
+                stringResource(appIcon.labelRes()) + " / " + stringResource(splashStyle.labelRes),
                 true,
                 RowShape.Bottom,
-                onAppIconClick,
+                onIconAndSplashClick,
             )
         }
         SettingsGap()

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Size
 import androidx.media3.common.MediaItem
+import com.smartisan.music.data.online.NeteaseCrypto
 import com.smartisan.music.platform.media.audioMediaItemUri
 import com.smartisan.music.platform.media.loadMediaThumbnailCompat
 
@@ -76,7 +77,8 @@ internal fun loadArtworkUriBitmap(
 ): Bitmap? {
     uri ?: return null
     if (uri.scheme == "http" || uri.scheme == "https") {
-        return null
+        // Online (NetEase) artwork lives on a CDN, so fetch it over the network.
+        return loadRemoteArtworkBitmap(uri, size)
     }
     return context.contentResolver.loadMediaThumbnailCompat(uri, size)?.scaledToFit(size)
         ?: runCatching {
@@ -93,6 +95,20 @@ internal fun decodeArtworkData(
         decodeByteArraySampled(artworkData, size)?.scaledToFit(size)
     }.getOrNull()
 }
+
+private fun loadRemoteArtworkBitmap(
+    uri: Uri,
+    size: Size,
+): Bitmap? = runCatching {
+    val connection = java.net.URL(uri.toString()).openConnection() as java.net.HttpURLConnection
+    connection.connectTimeout = 8000
+    connection.readTimeout = 15000
+    connection.setRequestProperty("User-Agent", NeteaseCrypto.UserAgent)
+    connection.setRequestProperty("Referer", "https://music.163.com/")
+    val bytes = connection.inputStream.use { it.readBytes() }
+    connection.disconnect()
+    decodeByteArraySampled(bytes, size)?.scaledToFit(size)
+}.getOrNull()
 
 private fun loadTrackArtworkBitmap(
     context: Context,

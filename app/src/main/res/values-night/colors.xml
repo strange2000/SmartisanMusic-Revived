@@ -26,4 +26,13 @@
     <color name="playing_time_text">#9fa1a4</color>
     <color name="title_bar_background">#292c31</color>
     <color name="quickbar_grid_background">#34373c</color>
+    <color name="online_surface">#292c31</color>
+    <color name="online_section_bar">#34373c</color>
+    <color name="online_section_text">#d2d3d5</color>
+    <color name="online_section_action">#9fa1a4</color>
+    <color name="online_pill_selected">#46292b</color>
+    <color name="online_pill_text">#d2d3d5</color>
+    <color name="online_feature_card">#3a2627</color>
+    <color name="online_feature_text">#f2f2f2</color>
+    <color name="online_feature_sub">#9fa1a4</color>
 </resources>

@@ -48,6 +48,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.smartisan.music.R
 import com.smartisan.music.data.favorite.FavoriteSongsRepository
+import com.smartisan.music.data.online.isOnlineNeteaseMediaItem
 import com.smartisan.music.data.playlist.PlaylistRepository
 import com.smartisan.music.data.settings.PlaybackSettings
 import com.smartisan.music.isExternalAudioLaunchItem
@@ -491,7 +492,12 @@ fun PlaybackScreen(
     val controllerTracks = controller?.currentTracks
     val trackLyrics =
         remember(state.mediaItem?.mediaId, controllerTracks) {
-            controllerTracks?.let(::extractEmbeddedLyrics)
+            val item = state.mediaItem
+            if (item != null && isOnlineNeteaseMediaItem(item)) {
+                null // 云歌曲走网络歌词，不用轨道内嵌元数据
+            } else {
+                controllerTracks?.let(::extractEmbeddedLyrics)
+            }
         }
     val embeddedLyrics by
         produceState<EmbeddedLyrics?>(

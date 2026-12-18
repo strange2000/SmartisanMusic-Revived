@@ -16,6 +16,7 @@ import com.smartisan.music.ui.library.LibraryAlbumEntry
 import com.smartisan.music.ui.library.LibraryFooter
 import com.smartisan.music.ui.library.LibraryPlayActions
 import com.smartisan.music.ui.library.SmartisanAlbumCollection
+import com.smartisan.music.ui.library.libraryTexture
 import com.smartisan.music.ui.shell.PageStackTransition
 
 @Composable
@@ -122,7 +123,7 @@ private fun AlbumOverviewPage(
         remember(albums) {
             albums.map { LibraryAlbumEntry(it.id, it.title, it.artist, it, it.songs) }
         }
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().libraryTexture()) {
         if (active && albums.isNotEmpty())
             LibraryPlayActions(
                 enabled = !editMode,

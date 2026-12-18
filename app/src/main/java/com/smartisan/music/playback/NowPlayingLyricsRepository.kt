@@ -4,6 +4,9 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.LruCache
 import androidx.media3.common.MediaItem
+import com.smartisan.music.data.online.NeteaseRepository
+import com.smartisan.music.data.online.isOnlineNeteaseMediaItem
+import com.smartisan.music.data.online.onlineNeteaseSongId
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -39,7 +42,11 @@ internal object NowPlayingLyricsRepository {
         }
 
         val lyrics = loadCoalesced(key) {
-            loadEmbeddedLyrics(appContext, mediaItem)
+            if (isOnlineNeteaseMediaItem(mediaItem)) {
+                loadOnlineLyrics(appContext, mediaItem)
+            } else {
+                loadEmbeddedLyrics(appContext, mediaItem)
+            }
         }
         if (lyrics != null) {
             cache.put(key, lyrics)
@@ -73,6 +80,18 @@ internal object NowPlayingLyricsRepository {
             newLoad.cancel()
         }
         return load.await()
+    }
+
+    /** 云歌曲：从网络取 LRC 文本，复用本地那套解析器转成同一模型。 */
+    private suspend fun loadOnlineLyrics(
+        context: Context,
+        mediaItem: MediaItem,
+    ): EmbeddedLyrics? {
+        val songId = onlineNeteaseSongId(mediaItem) ?: return null
+        NeteaseRepository.initialize(context)
+        val raw = NeteaseRepository.lyric(songId).getOrNull() ?: return null
+        if (raw.isBlank()) return null
+        return parseEmbeddedLyricsText(raw, hintedByKey = true)
     }
 }
 
