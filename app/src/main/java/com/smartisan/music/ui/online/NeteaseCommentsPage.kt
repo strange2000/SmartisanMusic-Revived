@@ -1,5 +1,6 @@
 package com.smartisan.music.ui.online
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,9 +28,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -38,7 +42,13 @@ import androidx.compose.ui.unit.sp
 import com.smartisan.music.R
 import com.smartisan.music.data.online.NeteaseComment
 import com.smartisan.music.data.online.NeteaseRepository
+import com.smartisan.music.ui.components.collectSmartisanPressedAsState
+import com.smartisan.music.ui.components.rememberSmartisanDrawablePainter
 import com.smartisan.music.ui.components.smartisanClick
+import com.smartisan.music.ui.components.smartisanPainterBackground
+import com.smartisan.music.ui.components.smartisanStateColor
+import com.smartisan.music.ui.components.smartisanTextSize
+import com.smartisan.music.ui.library.libraryTexture
 import kotlinx.coroutines.launch
 
 /** 歌曲评论页：热门评论 + 最新评论，可点赞、分页加载与发布新评论。 */
@@ -47,6 +57,7 @@ internal fun OnlineCommentsPage(
     songId: Long,
     songTitle: String,
     artistText: String,
+    coverUrl: String? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -136,26 +147,50 @@ internal fun OnlineCommentsPage(
     Column(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             item(key = "song") {
-                Column(
+                Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = OnlineTextInset, vertical = 12.dp)
+                        .libraryTexture(R.drawable.ablum_crosstexture_bg)
+                        .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OnlineText(text = songTitle, size = 16, weight = FontWeight.Medium, maxLines = 2)
-                    if (artistText.isNotBlank()) {
-                        Spacer(Modifier.height(3.dp))
+                    if (!coverUrl.isNullOrBlank()) {
+                        Box(
+                            Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(OnlineCoverCorner))
+                        ) {
+                            NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize())
+                            Image(
+                                rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
+                                null,
+                                Modifier.fillMaxSize(),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
                         OnlineText(
-                            text = artistText,
+                            text = songTitle,
+                            size = 17,
+                            weight = FontWeight.Medium,
+                            maxLines = 2,
+                        )
+                        if (artistText.isNotBlank()) {
+                            Spacer(Modifier.height(3.dp))
+                            OnlineText(
+                                text = artistText,
+                                size = 13,
+                                color = colorResource(R.color.list_text_color_small),
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        OnlineText(
+                            text = if (total > 0) "评论（" + total + "）" else "评论",
                             size = 12,
                             color = colorResource(R.color.text_tertiary),
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    OnlineText(
-                        text = if (total > 0) "评论（" + total + "）" else "评论",
-                        size = 12,
-                        color = colorResource(R.color.text_tertiary),
-                    )
                 }
             }
             when {
@@ -231,56 +266,103 @@ internal fun OnlineCommentsPage(
                 Modifier
                     .fillMaxWidth()
                     .background(colorResource(R.color.surface_card))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
+            Row(
                 Modifier
                     .weight(1f)
-                    .background(colorResource(R.color.surface_raised), RoundedCornerShape(17.dp))
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                    .height(40.dp)
+                    .smartisanPainterBackground(
+                        rememberSmartisanDrawablePainter(R.drawable.edit_text_bg)
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (draft.isEmpty()) {
-                    OnlineText(
-                        text = "写评论…",
-                        size = 14,
-                        color = colorResource(R.color.text_placeholder),
+                Box(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
+                    if (draft.isEmpty()) {
+                        OnlineText(
+                            text = "写评论…",
+                            size = 14,
+                            color = colorResource(R.color.text_placeholder),
+                        )
+                    }
+                    BasicTextField(
+                        value = draft,
+                        onValueChange = { draft = it.take(140) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        textStyle =
+                            TextStyle(
+                                color = colorResource(R.color.editor_text_color),
+                                fontSize = 15.sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = true),
+                            ),
+                        cursorBrush = SolidColor(colorResource(R.color.editor_text_color)),
                     )
                 }
-                BasicTextField(
-                    value = draft,
-                    onValueChange = { draft = it.take(140) },
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle =
-                        TextStyle(
-                            color = colorResource(R.color.setting_item_text_color),
-                            fontSize = 14.sp,
-                            platformStyle = PlatformTextStyle(includeFontPadding = true),
-                        ),
-                    cursorBrush = SolidColor(colorResource(R.color.playing_red)),
-                    maxLines = 4,
-                )
+                if (draft.isNotEmpty()) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = smartisanClick { draft = "" },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            rememberSmartisanDrawablePainter(R.drawable.quick_icon_delete),
+                            contentDescription = "清空",
+                            modifier = Modifier.size(22.dp),
+                            contentScale = ContentScale.Inside,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = smartisanClick { send() },
-                    )
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                OnlineText(
-                    text = if (sending) "发送中" else "发送",
-                    size = 14,
-                    color =
-                        if (draft.isBlank() || sending) colorResource(R.color.text_disabled_gray)
-                        else colorResource(R.color.playing_red),
-                )
-            }
+            CommentSendButton(enabled = draft.isNotBlank() && !sending) { send() }
         }
+    }
+}
+
+/** 发送按钮：原版小号红胶囊（与「播放列表 / 随机播放」同一套底图与文字色）。 */
+@Composable
+private fun CommentSendButton(enabled: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectSmartisanPressedAsState()
+    Box(
+        Modifier
+            .height(30.dp)
+            .smartisanPainterBackground(
+                rememberSmartisanDrawablePainter(
+                    R.drawable.btn_red_bg_selector,
+                    enabled = enabled,
+                    pressed = pressed,
+                )
+            )
+            .clickable(
+                interaction,
+                null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = smartisanClick(onClick),
+            )
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        OnlineText(
+            text = "发送",
+            modifier = Modifier.padding(bottom = .67.dp),
+            color =
+                smartisanStateColor(
+                    R.color.red_btn_text_color_selector,
+                    enabled = enabled,
+                    pressed = pressed,
+                ),
+            size = 13,
+            weight = FontWeight.Bold,
+        )
     }
 }
 
@@ -335,7 +417,7 @@ private fun CommentRow(comment: NeteaseComment, onLike: () -> Unit) {
                     ) {
                         val likeColor =
                             if (comment.liked) colorResource(R.color.playing_red)
-                            else colorResource(R.color.text_tertiary)
+                            else colorResource(R.color.panel_action_text)
                         OnlineText(
                             text = if (comment.liked) "已赞" else "赞",
                             size = 12,

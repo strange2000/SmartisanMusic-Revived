@@ -91,7 +91,7 @@ internal fun OnlineText(
     )
 }
 
-/** 原版在线分组条：灰底 + 左侧红竖条 + 粗体标题，右侧可带「全部 ›」。 */
+/** 分组条：与歌曲页字母分组条一致（smartlist_header_bg + 13.5sp 标题），右侧可带动作。 */
 @Composable
 internal fun OnlineSectionTitle(
     title: String,
@@ -103,24 +103,22 @@ internal fun OnlineSectionTitle(
         modifier
             .fillMaxWidth()
             .height(26.dp)
-            .background(colorResource(R.color.online_section_bar))
-            .padding(start = 12.dp, end = 12.dp),
+            .smartisanPainterBackground(
+                rememberSmartisanDrawablePainter(R.drawable.smartlist_header_bg)
+            )
+            .padding(
+                start = dimensionResource(R.dimen.listview_items_margin_left),
+                end = 12.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(width = 3.dp, height = 13.dp)
-                .background(colorResource(R.color.playing_red), RoundedCornerShape(1.5.dp))
-        )
-        Spacer(Modifier.width(7.dp))
         BasicText(
             title,
             Modifier.weight(1f),
             style =
                 TextStyle(
-                    color = colorResource(R.color.online_section_text),
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = colorResource(R.color.title_text_color),
+                    fontSize = 13.5.sp,
                     platformStyle = PlatformTextStyle(includeFontPadding = true),
                 ),
             maxLines = 1,
@@ -128,29 +126,32 @@ internal fun OnlineSectionTitle(
         )
         if (action != null && onActionClick != null) {
             Row(
-                Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = smartisanClick(onActionClick),
-                ),
+                Modifier
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = smartisanClick(onActionClick),
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicText(
                     action,
                     style =
                         TextStyle(
-                            color = colorResource(R.color.online_section_action),
-                            fontSize = 12.5.sp,
+                            color = colorResource(R.color.panel_action_text),
+                            fontSize = 12.sp,
                             platformStyle = PlatformTextStyle(includeFontPadding = true),
                         ),
                     maxLines = 1,
                 )
                 BasicText(
                     "›",
-                    Modifier.padding(start = 3.dp),
+                    Modifier.padding(start = 2.dp),
                     style =
                         TextStyle(
-                            color = colorResource(R.color.online_section_action),
+                            color = colorResource(R.color.panel_action_text),
                             fontSize = 13.5.sp,
                             platformStyle = PlatformTextStyle(includeFontPadding = true),
                         ),

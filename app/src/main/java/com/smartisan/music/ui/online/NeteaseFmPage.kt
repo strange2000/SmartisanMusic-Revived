@@ -1,14 +1,9 @@
 package com.smartisan.music.ui.online
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
@@ -17,12 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.smartisan.music.R
 import com.smartisan.music.data.online.NeteaseRepository
 import com.smartisan.music.data.online.NeteaseSong
 import com.smartisan.music.ui.songs.SongPlaybackState
@@ -69,35 +60,15 @@ internal fun OnlineFmPage(
             val list = songs!!
             LazyColumn(Modifier.fillMaxSize()) {
                 item(key = "header") {
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = OnlinePagePadding, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            NeteaseCover(
-                                url = list.first().coverUrl,
-                                modifier = Modifier.size(64.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                OnlineText(text = "私人FM", size = 18, weight = FontWeight.Medium)
-                                Spacer(Modifier.height(4.dp))
-                                OnlineText(
-                                    text = "根据你的口味，一首接一首地播放",
-                                    size = 12,
-                                    color = colorResource(R.color.text_tertiary),
-                                )
-                            }
-                        }
-                        OnlinePlayAllBar(
-                            label = "播放私人FM",
-                            enabled = list.isNotEmpty(),
-                            onPlayAll = { onPlay(list, 0) },
-                            onShuffle = { onPlay(list, (0 until list.size).random()) },
-                        )
-                    }
+                    OnlineDetailHeader(
+                        coverUrl = list.first().coverUrl,
+                        title = "私人FM",
+                        subtitle = null,
+                        meta = "根据你的口味，一首接一首地播放",
+                        songCount = list.size,
+                        onPlayAll = { onPlay(list, 0) },
+                        onShuffle = { onPlay(list, (0 until list.size).random()) },
+                    )
                     OnlineSectionTitle(
                         title = "为你推荐",
                         action = "换一批",

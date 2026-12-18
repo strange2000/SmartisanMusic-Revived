@@ -96,7 +96,12 @@ internal sealed interface OnlineTarget {
 
     data object Fm : OnlineTarget
 
-    data class Comments(val songId: Long, val title: String, val artist: String) : OnlineTarget
+    data class Comments(
+        val songId: Long,
+        val title: String,
+        val artist: String,
+        val coverUrl: String? = null,
+    ) : OnlineTarget
 }
 
 internal fun playOnlineSongs(browser: MediaBrowser?, songs: List<NeteaseSong>, startIndex: Int = 0) {
@@ -316,7 +321,14 @@ internal fun NeteaseOnlinePage(modifier: Modifier = Modifier) {
             onToast = { showOnlineToast(context, it) },
             onOpenComments = {
                 actionSong = null
-                open(OnlineTarget.Comments(song.id, song.name, song.artistText))
+                open(
+                    OnlineTarget.Comments(
+                        songId = song.id,
+                        title = song.name,
+                        artist = song.artistText,
+                        coverUrl = song.coverUrl,
+                    )
+                )
             },
         )
     }
@@ -399,6 +411,7 @@ private fun OnlineTargetBody(
                 songId = target.songId,
                 songTitle = target.title,
                 artistText = target.artist,
+                coverUrl = target.coverUrl,
             )
     }
 }

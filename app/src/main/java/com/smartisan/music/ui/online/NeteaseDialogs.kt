@@ -1,53 +1,43 @@
 package com.smartisan.music.ui.online
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.smartisan.music.R
 import com.smartisan.music.data.online.NeteasePlaylist
 import com.smartisan.music.data.online.NeteaseRepository
 import com.smartisan.music.data.online.NeteaseSong
 import com.smartisan.music.ui.components.SmartisanDeleteConfirmation
+import com.smartisan.music.ui.components.SmartisanMenuTitleBar
 import com.smartisan.music.ui.components.SmartisanModal
-import com.smartisan.music.ui.components.smartisanClick
+import com.smartisan.music.ui.library.LibraryDivider
+import com.smartisan.music.ui.library.LibrarySummaryRow
+import com.smartisan.music.ui.playlist.PlaylistNameDialogOverlay
+import com.smartisan.music.ui.playlist.PlaylistNameDialogRequest
 import kotlinx.coroutines.launch
 
-internal fun showOnlineToast(context: android.content.Context, message: String) {
+internal fun showOnlineToast(context: Context, message: String) {
     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 }
 
-/** 底栏操作表：用于歌曲行右侧「···」。 */
+/** 底栏操作表：复用仓库的底栏标题条 + 60dp 列表行（listview_selector）。 */
 @Composable
 internal fun NeteaseSongActionSheet(
     song: NeteaseSong,
@@ -60,26 +50,35 @@ internal fun NeteaseSongActionSheet(
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var pickerVisible by remember { mutableStateOf(false) }
-    SmartisanModal(onDismiss = onDismiss, bottom = true) {
+
+    SmartisanModal(onDismiss = onDismiss, modifier = Modifier.fillMaxWidth(), bottom = true) {
+        SmartisanMenuTitleBar(song.name, onDismiss)
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .heightIn(max = 520.dp)
                 .background(colorResource(R.color.surface_card))
         ) {
+            val meta =
+                song.artistText + if (song.albumName.isNotBlank()) " · " + song.albumName else ""
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = OnlinePagePadding, vertical = 12.dp)
+                    .padding(horizontal = OnlineTextInset, vertical = 10.dp)
             ) {
-                OnlineText(text = song.name, size = 15, weight = FontWeight.Medium)
+                OnlineText(
+                    text = meta,
+                    size = 12,
+                    color = colorResource(R.color.text_tertiary),
+                )
             }
-            OnlineDivider()
+            LibraryDivider()
             SheetAction(if (liked) "取消喜欢" else "喜欢这首歌") {
                 if (busy) return@SheetAction
                 busy = true
                 scope.launch {
-                    NeteaseRepository.setSongLiked(song.id, !liked)
+                    NeteaseRepository
+                        .setSongLiked(song.id, !liked)
                         .onSuccess { onToast(if (liked) "已取消喜欢" else "已加入我喜欢的音乐") }
                         .onFailure { onToast(it.message ?: "操作失败") }
                     busy = false
@@ -107,8 +106,6 @@ internal fun NeteaseSongActionSheet(
                     }
                 }
             }
-            SheetAction("取消") { onDismiss() }
-            Spacer(Modifier.height(8.dp))
         }
     }
     if (pickerVisible) {
@@ -125,22 +122,11 @@ internal fun NeteaseSongActionSheet(
 
 @Composable
 private fun SheetAction(label: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = smartisanClick(onClick),
-            )
-            .padding(horizontal = OnlinePagePadding, vertical = 14.dp)
-    ) {
-        OnlineText(text = label, size = 15)
-    }
-    OnlineDivider()
+    LibrarySummaryRow(title = label, subtitle = "", onClick = onClick)
+    LibraryDivider()
 }
 
-/** 选择目标歌单（只列当前登录用户自己的歌单）。 */
+/** 选择目标歌单（只列当前登录用户自己的歌单），列表行复用在线列表行样式。 */
 @Composable
 internal fun NeteasePlaylistPickerDialog(
     songIds: List<Long>,
@@ -152,7 +138,7 @@ internal fun NeteasePlaylistPickerDialog(
     var creating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) {
         NeteaseRepository.userPlaylists()
             .onSuccess { playlists = it }
             .onFailure { error = it.message ?: "歌单加载失败" }
@@ -179,72 +165,53 @@ internal fun NeteasePlaylistPickerDialog(
         return
     }
 
-    SmartisanModal(onDismiss = onDismiss, bottom = true) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 520.dp)
-                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .background(colorResource(R.color.surface_card))
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = OnlinePagePadding, vertical = 12.dp)
-            ) {
-                OnlineText(text = "选择歌单", size = 15, weight = FontWeight.Medium)
-            }
-            OnlineDivider()
-            SheetAction("新建歌单…") { creating = true }
-            when {
-                error != null -> OnlineStatusMessage(text = error!!)
-                playlists == null -> OnlineStatusMessage(text = "正在加载歌单…")
-                playlists!!.isEmpty() -> OnlineStatusMessage(text = "还没有歌单")
-                else ->
-                    LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                        items(playlists!!, key = { it.id }) { playlist ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick =
-                                            smartisanClick {
-                                                scope.launch {
-                                                    NeteaseRepository
-                                                        .updatePlaylistTracks(
-                                                            playlist.id,
-                                                            songIds,
-                                                            add = true,
-                                                        )
-                                                        .onSuccess { onToast("已加入「" + playlist.name + "」") }
-                                                        .onFailure { onToast(it.message ?: "加入歌单失败") }
-                                                    onDismiss()
-                                                }
-                                            },
-                                    )
-                                    .padding(horizontal = OnlinePagePadding, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                NeteaseCover(
-                                    url = playlist.coverUrl,
-                                    modifier = Modifier.size(40.dp),
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    OnlineText(text = playlist.name, size = 14)
-                                    OnlineText(
-                                        text = playlist.trackCount.toString() + " 首",
-                                        size = 11,
-                                        color = colorResource(R.color.text_tertiary),
-                                    )
-                                }
-                            }
+    SmartisanModal(onDismiss = onDismiss, modifier = Modifier.fillMaxWidth(), bottom = true) {
+        SmartisanMenuTitleBar("选择歌单", onDismiss)
+        when {
+            error != null -> OnlineStatusMessage(text = error!!)
+            playlists == null -> OnlineStatusMessage(text = "正在加载歌单…")
+            else -> {
+                val list = playlists!!
+                LazyColumn(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .background(colorResource(R.color.surface_card))
+                ) {
+                    item(key = "create") {
+                        OnlineCellRow(
+                            coverUrl = null,
+                            title = "新建歌单…",
+                            subtitle = null,
+                            onClick = { creating = true },
+                        )
+                    }
+                    if (list.isEmpty()) {
+                        item(key = "empty") { OnlineStatusMessage(text = "还没有歌单") }
+                    } else {
+                        items(list, key = { it.id }) { playlist ->
+                            OnlineCellRow(
+                                coverUrl = playlist.coverUrl,
+                                title = playlist.name,
+                                subtitle = playlist.trackCount.toString() + " 首",
+                                onClick = {
+                                    scope.launch {
+                                        NeteaseRepository
+                                            .updatePlaylistTracks(
+                                                playlist.id,
+                                                songIds,
+                                                add = true,
+                                            )
+                                            .onSuccess { onToast("已加入「" + playlist.name + "」") }
+                                            .onFailure { onToast(it.message ?: "加入歌单失败") }
+                                    }
+                                    onDismiss()
+                                },
+                            )
                         }
                     }
+                }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -262,18 +229,16 @@ internal fun NeteaseDeletePlaylistDialog(
     )
 }
 
+/** 新建 / 重命名歌单：直接复用仓库标准改名对话框，样式与本地歌单完全一致。 */
 @Composable
 internal fun NeteaseCreatePlaylistDialog(
     onDismiss: () -> Unit,
     onCreated: (String) -> Unit,
 ) {
-    OnlineNameDialog(
-        title = "新建歌单",
-        placeholder = "歌单名称",
-        initialName = "",
-        confirmLabel = "创建",
+    PlaylistNameDialogOverlay(
+        request = PlaylistNameDialogRequest.Create(initialName = ""),
         onDismiss = onDismiss,
-        onConfirm = onCreated,
+        onConfirm = { _, name -> onCreated(name.trim()) },
     )
 }
 
@@ -283,92 +248,13 @@ internal fun NeteaseRenamePlaylistDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    OnlineNameDialog(
-        title = "重命名歌单",
-        placeholder = "歌单名称",
-        initialName = initialName,
-        confirmLabel = "重命名",
+    PlaylistNameDialogOverlay(
+        request =
+            PlaylistNameDialogRequest.Rename(
+                playlistId = "online",
+                initialName = initialName,
+            ),
         onDismiss = onDismiss,
-        onConfirm = onConfirm,
+        onConfirm = { _, name -> onConfirm(name.trim()) },
     )
-}
-
-@Composable
-private fun OnlineNameDialog(
-    title: String,
-    placeholder: String,
-    initialName: String,
-    confirmLabel: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
-) {
-    var name by remember(initialName) { mutableStateOf(initialName) }
-    SmartisanModal(onDismiss = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(colorResource(R.color.surface_card))
-                .padding(18.dp)
-        ) {
-            OnlineText(text = title, size = 16, weight = FontWeight.Medium)
-            Spacer(Modifier.height(14.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(colorResource(R.color.surface_raised))
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                if (name.isEmpty()) {
-                    OnlineText(text = placeholder, size = 14, color = colorResource(R.color.text_placeholder))
-                }
-                BasicTextField(
-                    value = name,
-                    onValueChange = { name = it.take(40) },
-                    textStyle =
-                        TextStyle(
-                            color = colorResource(R.color.text_primary),
-                            fontSize = 14.sp,
-                        ),
-                    cursorBrush = SolidColor(colorResource(R.color.highlight_red)),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = smartisanClick(onDismiss),
-                        )
-                        .padding(vertical = 11.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    OnlineText(text = "取消", size = 14, color = colorResource(R.color.text_tertiary))
-                }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(colorResource(R.color.highlight_red))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = smartisanClick { if (name.isNotBlank()) onConfirm(name.trim()) },
-                        )
-                        .padding(vertical = 11.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    OnlineText(text = confirmLabel, size = 14, color = androidx.compose.ui.graphics.Color.White)
-                }
-            }
-        }
-    }
 }
