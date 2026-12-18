@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -31,8 +30,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -419,6 +420,7 @@ internal fun OnlineDetailHeader(
     onSubtitleClick: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
+    artworkOverride: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().libraryTexture(R.drawable.ablum_crosstexture_bg)) {
         Row(
@@ -437,12 +439,16 @@ internal fun OnlineDetailHeader(
                     .size(coverSize)
                     .clip(RoundedCornerShape(OnlineCoverCorner))
             ) {
-                NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize())
-                Image(
-                    rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
-                    null,
-                    Modifier.fillMaxSize(),
-                )
+                if (artworkOverride != null) {
+                    artworkOverride()
+                } else {
+                    NeteaseCover(url = coverUrl, modifier = Modifier.fillMaxSize())
+                    Image(
+                        rememberSmartisanDrawablePainter(R.drawable.mask_albumcover),
+                        null,
+                        Modifier.fillMaxSize(),
+                    )
+                }
             }
             Column(
                 Modifier
@@ -770,38 +776,91 @@ internal fun OnlineFeatureCard(
     }
 }
 
-/** 私人FM：锤子列表式的单行横条（48dp 圆唱片 + 两行文字），与上方大卡片区分开。 */
+/** 锤子拟物黑胶唱片：原版 playing_lp 唱片盘 + playing_cover_lp 红色 SMARTISAN 盘芯。 */
+@Composable
+internal fun OnlineVinylDisc(modifier: Modifier = Modifier) {
+    Box(modifier) {
+        Image(
+            painter = painterResource(R.drawable.playing_lp),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.matchParentSize(),
+        )
+        Image(
+            painter = painterResource(R.drawable.playing_cover_lp),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.matchParentSize(),
+        )
+    }
+}
+
+/** 私人FM：锤子唱机风卡片（左文案 + 右原版黑胶唱片），与上方今日推荐卡片区分。 */
 @Composable
 internal fun OnlineFmCard(
-    coverUrl: String?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    LibrarySummaryRow(
-        title = "私人FM · 漫游模式",
-        subtitle = "不重复地为你挑歌，可随时换一批",
-        onClick = onClick,
-        modifier = modifier,
-        leadingContent = {
-            Box(
-                Modifier
-                    .padding(start = OnlineTextInset)
-                    .size(dimensionResource(R.dimen.listview_item_image_width))
-                    .clip(CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                NeteaseCover(
-                    url = coverUrl,
-                    modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 24.dp,
-                )
-                Box(Modifier.size(13.dp).clip(CircleShape).background(Color.White))
-                Box(Modifier.size(5.dp).clip(CircleShape).background(colorResource(R.color.online_feature_sub)))
-            }
-        },
-        textInset = dimensionResource(R.dimen.common_padding_left),
-    )
-    LibraryDivider()
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .height(112.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(colorResource(R.color.surface_raised))
+            .border(1.dp, colorResource(R.color.divider_soft), RoundedCornerShape(8.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = smartisanClick(onClick),
+            )
+    ) {
+        OnlineVinylDisc(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 14.dp)
+                .size(92.dp)
+        )
+        Column(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 16.dp, end = 120.dp)
+        ) {
+            BasicText(
+                "私人FM",
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.playing_red),
+                        fontSize = 13.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(7.dp))
+            BasicText(
+                "漫游模式",
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.online_feature_text),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(7.dp))
+            BasicText(
+                "不重复地为你挑歌，可随时换一批",
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.online_feature_sub),
+                        fontSize = 12.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                maxLines = 1,
+            )
+        }
+    }
 }
 
 /** 横向推荐卡片：圆角小封面 + 两行标题 + 副标题。 */

@@ -436,7 +436,6 @@ private fun OnlineRecommendContent(loggedIn: Boolean, onOpen: (OnlineTarget) -> 
     var playlists by remember { mutableStateOf<List<NeteasePlaylist>>(emptyList()) }
     var topLists by remember { mutableStateOf<List<NeteasePlaylist>>(emptyList()) }
     var daily by remember { mutableStateOf<List<NeteaseSong>>(emptyList()) }
-    var fm by remember { mutableStateOf<List<NeteaseSong>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
 
@@ -461,11 +460,6 @@ private fun OnlineRecommendContent(loggedIn: Boolean, onOpen: (OnlineTarget) -> 
             launch {
                 NeteaseRepository.topLists().onSuccess { topLists = it }.onFailure { failed = true }
             }
-            launch {
-                NeteaseRepository
-                    .fmSongs()
-                    .onSuccess { fm = it }
-            }
         }
     }
 
@@ -486,10 +480,7 @@ private fun OnlineRecommendContent(loggedIn: Boolean, onOpen: (OnlineTarget) -> 
             )
         }
         item(key = "fm") {
-            OnlineFmCard(
-                coverUrl = fm.firstOrNull()?.coverUrl ?: daily.firstOrNull()?.coverUrl,
-                onClick = { onOpen(OnlineTarget.Fm) },
-            )
+            OnlineFmCard(onClick = { onOpen(OnlineTarget.Fm) })
         }
         if (playlists.isNotEmpty()) {
             item(key = "playlist-title") {

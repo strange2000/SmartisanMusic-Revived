@@ -61,13 +61,14 @@ internal fun OnlineFmPage(
             LazyColumn(Modifier.fillMaxSize()) {
                 item(key = "header") {
                     OnlineDetailHeader(
-                        coverUrl = list.first().coverUrl,
+                        coverUrl = null,
                         title = "私人FM",
                         subtitle = null,
                         meta = "根据你的口味，一首接一首地播放",
                         songCount = list.size,
                         onPlayAll = { onPlay(list, 0) },
                         onShuffle = { onPlay(list, (0 until list.size).random()) },
+                        artworkOverride = { OnlineVinylDisc(Modifier.fillMaxSize()) },
                     )
                     OnlineSectionTitle(
                         title = "为你推荐",
